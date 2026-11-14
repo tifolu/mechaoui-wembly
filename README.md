@@ -1,2 +1,2 @@
 # mechaoui-wembly
-blue vs n7la
+blue vs na7la
