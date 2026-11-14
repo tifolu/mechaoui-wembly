@@ -1,0 +1,297 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:provider/provider.dart';
+import '../../core/constants/app_colors.dart';
+import '../../data/models/news_model.dart';
+import '../../providers/news_provider.dart';
+import 'glossy_button.dart';
+import 'news_image.dart';
+
+/// Ouvre le formulaire d'ajout (item == null) ou de modification d'une actualité.
+Future<void> showNewsForm(BuildContext context, {NewsItem? item}) {
+  final provider = context.read<NewsProvider>();
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _NewsFormSheet(item: item, provider: provider),
+  );
+}
+
+class _NewsFormSheet extends StatefulWidget {
+  final NewsItem? item;
+  final NewsProvider provider;
+
+  const _NewsFormSheet({required this.item, required this.provider});
+
+  @override
+  State<_NewsFormSheet> createState() => _NewsFormSheetState();
+}
+
+class _NewsFormSheetState extends State<_NewsFormSheet> {
+  late final TextEditingController _title =
+  TextEditingController(text: widget.item?.title ?? '');
+  late final TextEditingController _desc =
+  TextEditingController(text: widget.item?.description ?? '');
+  late final TextEditingController _image =
+  TextEditingController(text: widget.item?.imageUrl ?? '');
+
+  String? _titleError;
+  String? _descError;
+
+  XFile? _pickedImageFile;
+  final ImagePicker _picker = ImagePicker();
+  bool _isUploading = false;
+
+  bool get _validUrl {
+    if (_pickedImageFile != null) return true;
+    final u = Uri.tryParse(_image.text.trim());
+    return u != null && (u.scheme == 'http' || u.scheme == 'https') && u.host.isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _desc.dispose();
+    _image.dispose();
+    super.dispose();
+  }
+
+  /// Upload de l'image locale vers Firebase Storage
+  Future<String> _uploadImageToStorage(XFile imageFile, String existingUrl) async {
+    try {
+      final storageRef = FirebaseStorage.instance
+          .ref()
+          .child('news_images/${DateTime.now().millisecondsSinceEpoch}_${imageFile.name}');
+
+      if (kIsWeb) {
+        var bytes = await imageFile.readAsBytes();
+        UploadTask uploadTask = storageRef.putData(bytes);
+        TaskSnapshot snapshot = await uploadTask;
+        return await snapshot.ref.getDownloadURL();
+      } else {
+        File file = File(imageFile.path);
+        UploadTask uploadTask = storageRef.putFile(file);
+        TaskSnapshot snapshot = await uploadTask;
+        return await snapshot.ref.getDownloadURL();
+      }
+    } catch (e) {
+      debugPrint('Erreur lors de l\'upload de l\'image : $e');
+      return existingUrl;
+    }
+  }
+
+  Future<void> _save() async {
+    final title = _title.text.trim();
+    final desc = _desc.text.trim();
+    setState(() {
+      _titleError = title.isEmpty ? 'العنوان مطلوب' : null;
+      _descError = desc.isEmpty ? 'الوصف مطلوب' : null;
+    });
+    if (title.isEmpty || desc.isEmpty) return;
+
+    HapticFeedback.mediumImpact();
+    setState(() => _isUploading = true);
+
+    String imageUrl = _image.text.trim();
+
+    // Si l'utilisateur a choisi un fichier local, on l'uploade d'abord sur Storage
+    if (_pickedImageFile != null) {
+      imageUrl = await _uploadImageToStorage(_pickedImageFile!, imageUrl);
+    }
+
+    final item = widget.item;
+    if (item == null) {
+      await widget.provider.addNews(title: title, description: desc, imageUrl: imageUrl);
+    } else {
+      await widget.provider.updateNews(item.id, title: title, description: desc, imageUrl: imageUrl);
+    }
+
+    if (mounted) {
+      setState(() => _isUploading = false);
+      Navigator.pop(context);
+    }
+  }
+
+  InputDecoration _decoration(String label, IconData icon, {String? error}) {
+    return InputDecoration(
+      labelText: label,
+      errorText: error,
+      prefixIcon: Icon(icon, color: AppColors.navyLight),
+      filled: true,
+      fillColor: const Color(0xFFF1F5F9),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editing = widget.item != null;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [AppColors.navyLight, AppColors.navy],
+                    ),
+                  ),
+                  child: const Icon(Icons.newspaper_rounded, color: AppColors.accentGold),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      editing ? 'تعديل الخبر' : 'خبر جديد',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                    Text(
+                      editing ? "Modifier l'actualité" : 'Nouvelle actualité',
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            TextField(
+              controller: _title,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: _decoration('العنوان', Icons.title_rounded, error: _titleError),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _desc,
+              minLines: 4,
+              maxLines: 8,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: _decoration('الوصف', Icons.notes_rounded, error: _descError),
+            ),
+            const SizedBox(height: 12),
+
+            // Champ URL + Bouton d'upload de fichier local
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _image,
+                    keyboardType: TextInputType.url,
+                    onChanged: (_) => setState(() {}),
+                    decoration: _decoration('رابط الصورة (https://...) أو اختر ملف', Icons.image_outlined),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.navy,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    minimumSize: const Size(48, 48),
+                  ),
+                  icon: const Icon(Icons.upload_file_rounded, color: AppColors.accentGold),
+                  tooltip: 'اختر ملف من الجهاز',
+                  onPressed: () async {
+                    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+                    if (image != null) {
+                      setState(() {
+                        _pickedImageFile = image;
+                        _image.text = image.name;
+                      });
+                    }
+                  },
+                ),
+              ],
+            ),
+            if (_pickedImageFile != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(Icons.check_circle, size: 16, color: Colors.green),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'تم اختيار الملف: ${_pickedImageFile!.name}',
+                      style: const TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.bold),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (_validUrl) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(
+                  height: 160,
+                  width: double.infinity,
+                  child: _pickedImageFile != null
+                      ? Image.file(File(_pickedImageFile!.path), fit: BoxFit.cover)
+                      : NewsImage(url: _image.text.trim()),
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('إلغاء'),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: GlossyButton(
+                    topColor: AppColors.navyLight,
+                    bottomColor: AppColors.navyDark,
+                    icon: _isUploading ? Icons.hourglass_top : Icons.publish_rounded,
+                    label: _isUploading ? 'جاري التحميل...' : (editing ? 'حفظ التعديلات' : 'نشر الخبر'),
+                    onPressed: _isUploading ? () {} : _save,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
