@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "445107897969",
+    "project_id": "mechaoui-foot",
+    "storage_bucket": "mechaoui-foot.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:445107897969:android:6fff36f1eb1ef959663dd0",
+        "android_client_info": {
+          "package_name": "com.example.na7la_vs_blue"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlkGQcEu0D4SrwDtZlUV76HHKhq6tsYSM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
