@@ -19,7 +19,7 @@ class GlossyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const radius = 14.0;
+    const radius = 5.0;
     final enabled = onPressed != null;
 
     return Opacity(
@@ -29,7 +29,7 @@ class GlossyButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(radius),
           boxShadow: [
             BoxShadow(
-              color: bottomColor.withValues(alpha: 0.55),
+              color: bottomColor.withValues(alpha: 0.0),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -50,7 +50,7 @@ class GlossyButton extends StatelessWidget {
                     ),
                     borderRadius: BorderRadius.circular(radius),
                     border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.25), width: 1),
+                        color: Colors.white.withValues(alpha: 0.1), width: 1),
                   ),
                 ),
               ),
@@ -98,7 +98,7 @@ class GlossyButton extends StatelessWidget {
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
-                              fontSize: 15,
+                              fontSize: 16,
                               shadows: [
                                 Shadow(color: Colors.black54, blurRadius: 3)
                               ],

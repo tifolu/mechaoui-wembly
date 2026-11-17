@@ -10,6 +10,7 @@ import 'data/datasources/firestore_service.dart';
 import 'providers/match_provider.dart';
 import 'providers/news_provider.dart';
 import 'providers/player_provider.dart';
+import 'providers/auth_provider.dart'; // Importation du vrai AuthProvider Firebase
 import 'presentation/screens/home_screen.dart';
 import 'presentation/screens/news_screen.dart';
 import 'presentation/screens/admin_match_screen.dart';
@@ -19,33 +20,6 @@ import 'presentation/screens/results_screen.dart';
 import 'presentation/screens/login_screen.dart';
 import 'presentation/widgets/app_bottom_bar.dart';
 import 'presentation/widgets/app_menu_button.dart';
-
-/// Provider d'authentification pour gérer l'accès Admin vs Utilisateur (visiteur)
-class AuthProvider extends ChangeNotifier {
-  bool _isAuthenticated = false;
-  bool _isAdmin = false;
-
-  bool get isAuthenticated => _isAuthenticated;
-  bool get isAdmin => _isAdmin;
-
-  void loginAsAdmin() {
-    _isAuthenticated = true;
-    _isAdmin = true;
-    notifyListeners();
-  }
-
-  void loginAsUser() {
-    _isAuthenticated = true;
-    _isAdmin = false;
-    notifyListeners();
-  }
-
-  void logout() {
-    _isAuthenticated = false;
-    _isAdmin = false;
-    notifyListeners();
-  }
-}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -81,10 +55,10 @@ class MyApp extends StatelessWidget {
       title: 'Na7la vs Blue',
       debugShowCheckedModeBanner: false,
 
-      // Configuration de la langue et du sens RTL (Arabe)
-      locale: const Locale('ar', 'AE'),
+      // Configuration de la langue (Arabe Tunisie : RTL avec chiffres 0-9)
+      locale: const Locale('ar', 'TN'),
       supportedLocales: const [
-        Locale('ar', 'AE'),
+        Locale('ar', 'TN'),
         Locale('fr', 'FR'),
       ],
       localizationsDelegates: const [
@@ -102,17 +76,10 @@ class MyApp extends StatelessWidget {
       },
 
       theme: AppTheme.light,
-      // Si l'utilisateur est authentifié (admin ou utilisateur), on affiche l'app principale, sinon l'écran de login
+      // Si l'utilisateur est authentifié via Firebase, on affiche l'app principale, sinon le login
       home: authProvider.isAuthenticated
           ? const MainNavigationScreen()
-          : LoginScreen(
-        onAdminLoginSuccess: () {
-          context.read<AuthProvider>().loginAsAdmin();
-        },
-        onUserLoginSuccess: () {
-          context.read<AuthProvider>().loginAsUser();
-        },
-      ),
+          : const LoginScreen(),
     );
   }
 }

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
+import '../../providers/auth_provider.dart';
 import '../widgets/app_menu_button.dart';
 
 class MatchResultItem {
   final String id;
+  final String title;
   final String teamAWinner; // 'na7la', 'blue', 'draw'
   final int scoreNa7la;
   final int scoreBlue;
@@ -15,6 +18,7 @@ class MatchResultItem {
 
   MatchResultItem({
     required this.id,
+    this.title = '',
     required this.teamAWinner,
     required this.scoreNa7la,
     required this.scoreBlue,
@@ -29,11 +33,28 @@ class MatchResultItem {
     Timestamp? timestamp = data['createdAt'] as Timestamp?;
     DateTime dt = timestamp?.toDate() ?? DateTime.now();
 
+    // Lecture unifiée : priorité à 'na7laScore'/'blueScore', avec repli sur 'scoreNa7la'/'scoreBlue'
+    final int sNa7la = (data['na7laScore'] ?? data['scoreNa7la'] ?? 0) as int;
+    final int sBlue = (data['blueScore'] ?? data['scoreBlue'] ?? 0) as int;
+
+    // Déduction automatique du vainqueur si le champ 'teamAWinner' est absent
+    String winner = data['teamAWinner'] ?? '';
+    if (winner.isEmpty) {
+      if (sNa7la > sBlue) {
+        winner = 'na7la';
+      } else if (sBlue > sNa7la) {
+        winner = 'blue';
+      } else {
+        winner = 'draw';
+      }
+    }
+
     return MatchResultItem(
       id: doc.id,
-      teamAWinner: data['teamAWinner'] ?? 'draw',
-      scoreNa7la: data['scoreNa7la'] ?? 0,
-      scoreBlue: data['scoreBlue'] ?? 0,
+      title: data['title'] ?? '',
+      teamAWinner: winner,
+      scoreNa7la: sNa7la,
+      scoreBlue: sBlue,
       dateTime: dt,
       na7laPlayers: List<String>.from(data['na7laPlayers'] ?? []),
       bluePlayers: List<String>.from(data['bluePlayers'] ?? []),
@@ -69,7 +90,10 @@ class _ResultsScreenState extends State<ResultsScreen> {
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text('تسجيل نتيجة وتشكيلة جديدة', style: TextStyle(fontWeight: FontWeight.bold)),
+          title: const Text(
+            'تسجيل نتيجة وتشكيلة جديدة',
+            style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.navy),
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -108,7 +132,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   controller: na7laPlayersCtrl,
                   maxLines: 2,
                   decoration: InputDecoration(
-                    labelText: 'تشكيلة Na7la (حسب ترتيب الاختيار، افصل بفاصلة)',
+                    labelText: 'تشكيلة Na7la (افصل بفاصلة)',
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     isDense: true,
                   ),
@@ -118,7 +142,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   controller: bluePlayersCtrl,
                   maxLines: 2,
                   decoration: InputDecoration(
-                    labelText: 'تشكيلة Blue (حسب ترتيب الاختيار، افصل بفاصلة)',
+                    labelText: 'تشكيلة Blue (افصل بفاصلة)',
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     isDense: true,
                   ),
@@ -153,7 +177,6 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   winner = 'blue';
                 }
 
-                // Conserver l'ordre de saisie/sélection exact
                 final na7laList = na7laPlayersCtrl.text
                     .split(',')
                     .map((e) => e.trim())
@@ -166,13 +189,20 @@ class _ResultsScreenState extends State<ResultsScreen> {
                     .where((e) => e.isNotEmpty)
                     .toList();
 
+                final now = DateTime.now();
+                final formattedTime =
+                    '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+
                 await _matchesCollection.add({
-                  'scoreNa7la': sNa7la,
-                  'scoreBlue': sBlue,
+                  'title': 'مقابلة ودية',
+                  'time': formattedTime,
+                  'na7laScore': sNa7la,
+                  'blueScore': sBlue,
                   'teamAWinner': winner,
                   'na7laPlayers': na7laList,
                   'bluePlayers': blueList,
                   'notes': notesCtrl.text.trim(),
+                  'isCompleted': true,
                   'createdAt': FieldValue.serverTimestamp(),
                 });
 
@@ -187,8 +217,10 @@ class _ResultsScreenState extends State<ResultsScreen> {
   }
 
   void _showMatchDetailModal(BuildContext context, MatchResultItem match) {
-    String formattedDate = '${match.dateTime.day.toString().padLeft(2, '0')}/${match.dateTime.month.toString().padLeft(2, '0')}/${match.dateTime.year}';
-    String formattedTime = '${match.dateTime.hour.toString().padLeft(2, '0')}:${match.dateTime.minute.toString().padLeft(2, '0')}';
+    String formattedDate =
+        '${match.dateTime.day.toString().padLeft(2, '0')}/${match.dateTime.month.toString().padLeft(2, '0')}/${match.dateTime.year}';
+    String formattedTime =
+        '${match.dateTime.hour.toString().padLeft(2, '0')}:${match.dateTime.minute.toString().padLeft(2, '0')}';
 
     showModalBottomSheet(
       context: context,
@@ -209,9 +241,9 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'تفاصيل مباراة الديربي',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.navy),
+                    Text(
+                      match.title.isNotEmpty ? match.title : 'تفاصيل مباراة الديربي',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.navy),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
@@ -234,7 +266,6 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                // Tableau du score final
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -252,13 +283,12 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text('تشكيلة الفريقين (حسب ترتيب الاختيار) :', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                const Text('تشكيلة الفريقين :', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 const SizedBox(height: 10),
                 Expanded(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Colonne Na7la
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.all(12),
@@ -286,7 +316,6 @@ class _ResultsScreenState extends State<ResultsScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      // Colonne Blue
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.all(12),
@@ -330,6 +359,9 @@ class _ResultsScreenState extends State<ResultsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final isAdmin = auth.isAdmin;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -344,7 +376,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
         ),
         body: Column(
           children: [
-            // Barre de filtre par mois/année
+            // Barre de filtre stylisée et élégante
             StreamBuilder<QuerySnapshot>(
               stream: _matchesCollection.snapshots(),
               builder: (context, snapshot) {
@@ -364,32 +396,64 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 }
 
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  color: Colors.white,
+                  margin: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.04),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('تصفية حسب الشهر/السنة:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                      DropdownButton<String>(
-                        value: _selectedMonthYearFilter,
-                        underline: const SizedBox(),
-                        items: availableMonths.map((m) {
-                          return DropdownMenuItem(
-                            value: m,
-                            child: Text(m == 'all' ? 'جميع التواريخ' : m, style: const TextStyle(fontSize: 13)),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) setState(() => _selectedMonthYearFilter = val);
-                        },
+                      const Row(
+                        children: [
+                          Icon(Icons.filter_list_rounded, size: 18, color: AppColors.navy),
+                          SizedBox(width: 8),
+                          Text(
+                            'تصفية حسب الشهر/السنة:',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.navy),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: DropdownButton<String>(
+                          value: availableMonths.contains(_selectedMonthYearFilter)
+                              ? _selectedMonthYearFilter
+                              : 'all',
+                          underline: const SizedBox(),
+                          items: availableMonths.map((m) {
+                            return DropdownMenuItem(
+                              value: m,
+                              child: Text(
+                                m == 'all' ? 'جميع التواريخ' : m,
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                              ),
+                            );
+                          }).toList(),
+                          onChanged: (val) {
+                            if (val != null) setState(() => _selectedMonthYearFilter = val);
+                          },
+                        ),
                       ),
                     ],
                   ),
                 );
               },
             ),
-            const Divider(height: 1),
-            // Liste des matchs
+            // Liste des matchs avec design épuré
             Expanded(
               child: StreamBuilder<QuerySnapshot>(
                 stream: _matchesCollection.orderBy('createdAt', descending: true).snapshots(),
@@ -411,10 +475,10 @@ class _ResultsScreenState extends State<ResultsScreen> {
                       .map((doc) => MatchResultItem.fromFirestore(doc))
                       .where((match) {
                     if (_selectedMonthYearFilter == 'all') return true;
-                    String matchMY = '${match.dateTime.month.toString().padLeft(2, '0')}/${match.dateTime.year}';
+                    String matchMY =
+                        '${match.dateTime.month.toString().padLeft(2, '0')}/${match.dateTime.year}';
                     return matchMY == _selectedMonthYearFilter;
-                  })
-                      .toList();
+                  }).toList();
 
                   if (matches.isEmpty) {
                     return const Center(
@@ -423,30 +487,30 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   }
 
                   return ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     itemCount: matches.length,
                     itemBuilder: (context, index) {
                       final match = matches[index];
-                      String formattedDate = '${match.dateTime.day.toString().padLeft(2, '0')}/${match.dateTime.month.toString().padLeft(2, '0')}/${match.dateTime.year}';
+                      String formattedDate =
+                          '${match.dateTime.day.toString().padLeft(2, '0')}/${match.dateTime.month.toString().padLeft(2, '0')}/${match.dateTime.year}';
 
-                      // Détermination de la couleur de fond dynamique selon l'équipe gagnante
                       Color cardBgColor;
                       Color borderColor;
                       Color textColor;
                       String winnerText;
 
                       if (match.teamAWinner == 'na7la') {
-                        cardBgColor = AppColors.na7laPrimary.withValues(alpha: 0.12);
-                        borderColor = AppColors.na7laPrimary.withValues(alpha: 0.4);
+                        cardBgColor = AppColors.na7laPrimary.withValues(alpha: 0.10);
+                        borderColor = AppColors.na7laPrimary.withValues(alpha: 0.35);
                         textColor = AppColors.na7laPrimary;
                         winnerText = 'فوز Na7la Team';
                       } else if (match.teamAWinner == 'blue') {
-                        cardBgColor = AppColors.bluePrimary.withValues(alpha: 0.12);
-                        borderColor = AppColors.bluePrimary.withValues(alpha: 0.4);
+                        cardBgColor = AppColors.bluePrimary.withValues(alpha: 0.10);
+                        borderColor = AppColors.bluePrimary.withValues(alpha: 0.35);
                         textColor = AppColors.bluePrimary;
                         winnerText = 'فوز Blue Team';
                       } else {
-                        cardBgColor = Colors.grey.shade100;
+                        cardBgColor = Colors.white;
                         borderColor = Colors.grey.shade300;
                         textColor = Colors.grey.shade700;
                         winnerText = 'تعادل';
@@ -480,21 +544,24 @@ class _ResultsScreenState extends State<ResultsScreen> {
                                     formattedDate,
                                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey),
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: 6),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
                                       color: textColor.withValues(alpha: 0.15),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: Text(winnerText, style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                                    child: Text(
+                                      winnerText,
+                                      style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.bold),
+                                    ),
                                   ),
                                 ],
                               ),
                               Row(
                                 children: [
-                                  const Text('Na7la', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.na7laPrimary)),
-                                  const SizedBox(width: 10),
+                                  const Text('Na7la', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.na7laPrimary, fontSize: 13)),
+                                  const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                                     decoration: BoxDecoration(
@@ -512,8 +579,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
                                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  const Text('Blue', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.bluePrimary)),
+                                  const SizedBox(width: 8),
+                                  const Text('Blue', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.bluePrimary, fontSize: 13)),
                                 ],
                               ),
                               const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
@@ -528,11 +595,23 @@ class _ResultsScreenState extends State<ResultsScreen> {
             ),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
+        // Bouton flottant réservé aux administrateurs
+        floatingActionButton: isAdmin
+            ? FloatingActionButton.extended(
           onPressed: () => _showAddMatchDialog(context),
           backgroundColor: AppColors.primaryHeader,
           icon: const Icon(Icons.add, color: Colors.white),
           label: const Text('مباراة جديدة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        )
+            : FloatingActionButton.extended(
+          onPressed: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('غير مسموح: إضافة المباريات مخصص للمسؤولين فقط')),
+            );
+          },
+          backgroundColor: Colors.grey,
+          icon: const Icon(Icons.lock, color: Colors.white),
+          label: const Text('مباراة جديدة (للمسؤولين)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         ),
       ),
     );

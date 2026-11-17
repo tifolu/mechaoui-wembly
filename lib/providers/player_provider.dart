@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../data/datasources/firestore_service.dart';
 import '../data/models/player_model.dart';
 
@@ -13,26 +14,41 @@ enum SortOption {
 class PlayerProvider extends ChangeNotifier {
   final FirestoreService _firestoreService = FirestoreService();
   StreamSubscription<List<Player>>? _playersSubscription;
+  StreamSubscription<QuerySnapshot>? _matchesSubscription;
 
   List<Player> _allPlayers = [];
+  Map<String, int> _matchNa7laScores = {};
+  Map<String, int> _matchBlueScores = {};
+
   String _searchQuery = '';
   SortOption _currentSort = SortOption.nameAsc;
   bool _isLoading = true;
 
   PlayerProvider() {
     _listenToPlayers();
+    _listenToMatches();
   }
 
   // Getters
   bool get isLoading => _isLoading;
   String get searchQuery => _searchQuery;
   SortOption get currentSort => _currentSort;
-  List<Player> get allPlayers => _allPlayers;
+
+  /// Retourne la liste des joueurs avec leurs scores calculés dynamiquement depuis les matchs enregistrés
+  List<Player> get allPlayers {
+    return _allPlayers.map((player) {
+      final nScore = _matchNa7laScores[player.name] ?? player.na7laScore;
+      final bScore = _matchBlueScores[player.name] ?? player.blueScore;
+      return player.copyWith(na7laScore: nScore, blueScore: bScore);
+    }).toList();
+  }
 
   /// Retourne la liste filtrée et triée prête pour l'affichage UI
   List<Player> get filteredAndSortedPlayers {
+    final computedPlayers = allPlayers;
+
     // 1. Filtrage par recherche
-    List<Player> result = _allPlayers.where((player) {
+    List<Player> result = computedPlayers.where((player) {
       return player.name.toLowerCase().contains(_searchQuery.toLowerCase());
     }).toList();
 
@@ -53,7 +69,7 @@ class PlayerProvider extends ChangeNotifier {
     return result;
   }
 
-  /// Écoute en temps réel les changements depuis Cloud Firestore
+  /// Écoute en temps réel les joueurs depuis Cloud Firestore
   void _listenToPlayers() {
     _playersSubscription = _firestoreService.getPlayersStream().listen(
           (playersList) {
@@ -62,9 +78,39 @@ class PlayerProvider extends ChangeNotifier {
         notifyListeners();
       },
       onError: (error) {
-        debugPrint('Erreur flux Firestore : $error');
+        debugPrint('Erreur flux Firestore (Players) : $error');
         _isLoading = false;
         notifyListeners();
+      },
+    );
+  }
+
+  /// Écoute en temps réel les matchs pour calculer automatiquement les scores des joueurs
+  void _listenToMatches() {
+    _matchesSubscription = FirebaseFirestore.instance.collection('matches').snapshots().listen(
+          (snapshot) {
+        final Map<String, int> tempNa7la = {};
+        final Map<String, int> tempBlue = {};
+
+        for (var doc in snapshot.docs) {
+          final data = doc.data();
+          final na7laList = List<String>.from(data['na7laPlayers'] ?? []);
+          final blueList = List<String>.from(data['bluePlayers'] ?? []);
+
+          for (var name in na7laList) {
+            tempNa7la[name] = (tempNa7la[name] ?? 0) + 1;
+          }
+          for (var name in blueList) {
+            tempBlue[name] = (tempBlue[name] ?? 0) + 1;
+          }
+        }
+
+        _matchNa7laScores = tempNa7la;
+        _matchBlueScores = tempBlue;
+        notifyListeners();
+      },
+      onError: (error) {
+        debugPrint('Erreur flux Firestore (Matches) : $error');
       },
     );
   }
@@ -156,6 +202,7 @@ class PlayerProvider extends ChangeNotifier {
   @override
   void dispose() {
     _playersSubscription?.cancel();
+    _matchesSubscription?.cancel();
     super.dispose();
   }
 }

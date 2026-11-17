@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/navigation/app_navigation.dart';
-import 'app_logo.dart';
 
+import 'app_logo.dart';
+import '../../providers/auth_provider.dart'; //
 /// Menu hamburger sportif (liste déroulante sombre) à placer dans `AppBar(leading: ...)`.
 class AppMenuButton extends StatelessWidget {
   const AppMenuButton({super.key});
@@ -18,9 +20,11 @@ class AppMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = context.watch<AuthProvider>();
+
     return ValueListenableBuilder<int>(
       valueListenable: AppNavigation.tabIndex,
-      builder: (context, current, _) => PopupMenuButton<int>(
+      builder: (context, current, _) => PopupMenuButton<dynamic>(
         tooltip: 'قائمة الإختيارات',
         position: PopupMenuPosition.under,
         offset: const Offset(0, 6),
@@ -33,9 +37,13 @@ class AppMenuButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(22),
           side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
         ),
-        onSelected: (page) {
+        onSelected: (value) {
           HapticFeedback.selectionClick();
-          AppNavigation.tabIndex.value = page;
+          if (value == 'logout') {
+            authProvider.signOut();
+          } else if (value is int) {
+            AppNavigation.tabIndex.value = value;
+          }
         },
         // Bouton hamburger : carré arrondi translucide
         child: Container(
@@ -49,7 +57,7 @@ class AppMenuButton extends StatelessWidget {
         ),
         itemBuilder: (_) => [
           // En-tête : logo + nom
-          PopupMenuItem<int>(
+          PopupMenuItem<dynamic>(
             enabled: false,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
             child: Container(
@@ -68,7 +76,7 @@ class AppMenuButton extends StatelessWidget {
             ),
           ),
           for (final e in _entries)
-            PopupMenuItem<int>(
+            PopupMenuItem<dynamic>(
               value: e.page,
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               child: _MenuTile(
@@ -77,6 +85,46 @@ class AppMenuButton extends StatelessWidget {
                 selected: e.page == current,
               ),
             ),
+
+          // Séparateur avant la déconnexion
+          const PopupMenuItem<dynamic>(
+            enabled: false,
+            height: 12,
+            child: Divider(color: Colors.white24, height: 1),
+          ),
+
+          // Option de déconnexion (Logout)
+          PopupMenuItem<dynamic>(
+            value: 'logout',
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Row(
+                children: [
+                  SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Icon(Icons.logout_rounded, size: 20, color: Colors.redAccent),
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'تسجيل الخروج',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.redAccent,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

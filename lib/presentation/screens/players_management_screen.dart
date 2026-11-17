@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/player_model.dart';
 import '../../providers/player_provider.dart';
+import '../../providers/auth_provider.dart'; // Importation du fournisseur d'authentification
 import '../widgets/app_menu_button.dart';
 import '../widgets/player_dialogs.dart';
 
@@ -22,6 +23,9 @@ class PlayersManagementScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<PlayerProvider>();
+    final auth = context.watch<AuthProvider>(); // Écoute du statut admin
+    final isAdmin = auth.isAdmin;
+
     final players = [...provider.allPlayers]
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
@@ -142,25 +146,29 @@ class PlayersManagementScreen extends StatelessWidget {
                 : ListView.builder(
               padding: const EdgeInsets.only(top: 0, bottom: 90),
               itemCount: players.length,
-              itemBuilder: (_, i) => _PlayerTile(player: players[i]),
+              itemBuilder: (_, i) => _PlayerTile(player: players[i], isAdmin: isAdmin),
             ),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      // Le bouton d'ajout n'est affiché qu'aux administrateurs
+      floatingActionButton: isAdmin
+          ? FloatingActionButton.extended(
         onPressed: () => showPlayerForm(context),
         backgroundColor: AppColors.primaryHeader,
         icon: const Icon(Icons.person_add, color: Colors.white),
         label: const Text('Joueur',
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-      ),
+      )
+          : null,
     );
   }
 }
 
 class _PlayerTile extends StatelessWidget {
   final Player player;
-  const _PlayerTile({required this.player});
+  final bool isAdmin;
+  const _PlayerTile({required this.player, required this.isAdmin});
 
   @override
   Widget build(BuildContext context) {
@@ -200,17 +208,31 @@ class _PlayerTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                // Bouton Modifier (Réservé aux Admin)
                 IconButton(
-                  icon: const Icon(Icons.edit_outlined, size: 20, color: Colors.grey),
+                  icon: Icon(Icons.edit_outlined, size: 20, color: isAdmin ? Colors.grey : Colors.grey.shade300),
                   tooltip: 'Modifier',
                   visualDensity: VisualDensity.compact,
-                  onPressed: () => showPlayerForm(context, player: player),
+                  onPressed: isAdmin
+                      ? () => showPlayerForm(context, player: player)
+                      : () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('غير مسموح: هذه العملية خاصة بالمسؤولين فقط')),
+                    );
+                  },
                 ),
+                // Bouton Supprimer (Réservé aux Admin)
                 IconButton(
-                  icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
+                  icon: Icon(Icons.delete_outline, size: 20, color: isAdmin ? Colors.redAccent : Colors.red.shade100),
                   tooltip: 'Supprimer',
                   visualDensity: VisualDensity.compact,
-                  onPressed: () => PlayerDialogs.showDeleteConfirmDialog(context, player),
+                  onPressed: isAdmin
+                      ? () => PlayerDialogs.showDeleteConfirmDialog(context, player)
+                      : () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('غير مسموح: هذه العملية خاصة بالمسؤولين فقط')),
+                    );
+                  },
                 ),
               ],
             ),

@@ -29,6 +29,29 @@ class Player {
   /// Pourcentage de matchs joués avec la Blue Team (0 si aucun match)
   double get bluePercent => totalMatches == 0 ? 0 : blueScore * 100 / totalMatches;
 
+  /// Méthode copyWith pour cloner et modifier facilement l'objet
+  Player copyWith({
+    String? id,
+    String? name,
+    String? position,
+    int? na7laScore,
+    int? blueScore,
+    int? won,
+    int? lost,
+    int? draws,
+  }) {
+    return Player(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      position: position ?? this.position,
+      na7laScore: na7laScore ?? this.na7laScore,
+      blueScore: blueScore ?? this.blueScore,
+      won: won ?? this.won,
+      lost: lost ?? this.lost,
+      draws: draws ?? this.draws,
+    );
+  }
+
   // Conversion vers Map pour envoi à Firestore
   Map<String, dynamic> toMap() {
     return {

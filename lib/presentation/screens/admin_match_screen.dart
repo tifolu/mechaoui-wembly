@@ -11,6 +11,7 @@ import '../../data/models/match_model.dart';
 import '../../data/models/player_model.dart';
 import '../../providers/match_provider.dart';
 import '../../providers/player_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../widgets/app_menu_button.dart';
 import '../widgets/glossy_button.dart';
 import '../widgets/match_poster_widget.dart';
@@ -26,14 +27,15 @@ class AdminMatchScreen extends StatefulWidget {
 }
 
 class _AdminMatchScreenState extends State<AdminMatchScreen> {
-  final _titleController = TextEditingController(text: "Match #24");
+  final _titleController = TextEditingController(text: "مقابلة عدد ...");
 
-  // Gestion de la date et de l'heure sous forme d'objets DateTime et TimeOfDay
   DateTime _selectedDate = DateTime.now();
   TimeOfDay _selectedTime = const TimeOfDay(hour: 20, minute: 0);
 
-  String get _formattedDate => '${_selectedDate.day.toString().padLeft(2, '0')}/${_selectedDate.month.toString().padLeft(2, '0')}/${_selectedDate.year}';
-  String get _formattedTime => '${_selectedTime.hour.toString().padLeft(2, '0')}:${_selectedTime.minute.toString().padLeft(2, '0')}';
+  String get _formattedDate =>
+      '${_selectedDate.day.toString().padLeft(2, '0')}/${_selectedDate.month.toString().padLeft(2, '0')}/${_selectedDate.year}';
+  String get _formattedTime =>
+      '${_selectedTime.hour.toString().padLeft(2, '0')}:${_selectedTime.minute.toString().padLeft(2, '0')}';
 
   final List<String> _na7laSelected = [];
   final List<String> _blueSelected = [];
@@ -44,7 +46,6 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
   final ScreenshotController _screenshotController = ScreenshotController();
   bool _isGenerating = false;
 
-  /// Ordre d'affichage des sections dans la fenêtre de sélection
   static const List<String> _positionOrder = [
     'Gardien',
     'Défenseur',
@@ -54,8 +55,16 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
   ];
   static const String _undefinedPosition = 'Non défini';
 
-  /// Sélecteur de date natif (DatePicker)
+  @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
+  }
+
   Future<void> _pickDate() async {
+    final auth = context.read<AuthProvider>();
+    if (!auth.isAdmin) return;
+
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
@@ -70,8 +79,10 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
     }
   }
 
-  /// Sélecteur d'heure natif (TimePicker)
   Future<void> _pickTime() async {
+    final auth = context.read<AuthProvider>();
+    if (!auth.isAdmin) return;
+
     final TimeOfDay? picked = await showTimePicker(
       context: context,
       initialTime: _selectedTime,
@@ -83,7 +94,6 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
     }
   }
 
-  /// Retourne le chemin de l'asset image en fonction du poste du joueur
   String _getAssetPathForPosition(String pos) {
     switch (pos.toLowerCase()) {
       case 'gardien':
@@ -101,11 +111,11 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
     }
   }
 
-  /// Ouvre la fenêtre de sélection : recherche, groupement par poste, jauge Na7la / Blue.
   void _openPlayerSelector(String teamName, List<String> selectedList, Color teamColor) {
-    final isNa7la = teamName == 'Na7la Team';
-    final otherTeam = isNa7la ? _blueSelected : _na7laSelected;
+    final auth = context.read<AuthProvider>();
+    if (!auth.isAdmin) return;
 
+    final otherTeam = teamName == 'Na7la Team' ? _blueSelected : _na7laSelected;
     final byName = {for (final p in context.read<PlayerProvider>().allPlayers) p.name: p};
 
     showDialog<void>(
@@ -336,12 +346,13 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
   Future<void> _generateAndDownloadImage() async {
     setState(() => _isGenerating = true);
     try {
+      final match = _getMatchForDisplay(listen: false);
       final imageBytes = await _screenshotController.captureFromWidget(
         Material(
           color: Colors.transparent,
           child: Directionality(
             textDirection: TextDirection.rtl,
-            child: MatchPosterWidget(match: _buildCurrentMatch()),
+            child: MatchPosterWidget(match: match),
           ),
         ),
         delay: const Duration(milliseconds: 100),
@@ -368,12 +379,13 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
   Future<void> _generateAndShareImage() async {
     setState(() => _isGenerating = true);
     try {
+      final match = _getMatchForDisplay(listen: false);
       final imageBytes = await _screenshotController.captureFromWidget(
         Material(
           color: Colors.transparent,
           child: Directionality(
             textDirection: TextDirection.rtl,
-            child: MatchPosterWidget(match: _buildCurrentMatch()),
+            child: MatchPosterWidget(match: match),
           ),
         ),
         delay: const Duration(milliseconds: 100),
@@ -383,8 +395,12 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
       final file = File('${output.path}/match_poster.png');
       await file.writeAsBytes(imageBytes);
 
+      final dt = match.createdAt ?? _selectedDate;
+      final dateStr =
+          '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+
       final caption =
-          '⚽ Feuille de match - ${_titleController.text} ($_formattedDate) à $_formattedTime\n#MechaouiWembly #Na7laVsBlue';
+          '⚽ Feuille de match - ${match.title} ($dateStr) à ${match.time}\n#MechaouiWembly #Na7laVsBlue';
 
       await Clipboard.setData(ClipboardData(text: caption));
       if (mounted) {
@@ -416,13 +432,17 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
   }
 
   Future<void> _saveMatch() async {
+    final auth = context.read<AuthProvider>();
+    if (!auth.isAdmin) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           title: const Text('حفظ المباراة ؟'),
-          content: Text('سيتم احتساب النتيجة $_na7laScore - $_blueScore في إحصائيات الفريقين.'),
+          content: Text(
+              'سيتم احتساب النتيجة $_na7laScore - $_blueScore لتاريخ $_formattedDate على الساعة $_formattedTime.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
             FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
@@ -432,22 +452,31 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
     );
     if (confirmed != true || !mounted) return;
 
+    final DateTime customMatchDateTime = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+      _selectedTime.hour,
+      _selectedTime.minute,
+    );
+
     final match = MatchModel(
       id: '',
-      title: _titleController.text,
+      title: _titleController.text.trim(),
       time: _formattedTime,
       na7laPlayers: List<String>.from(_na7laSelected),
       bluePlayers: List<String>.from(_blueSelected),
       na7laScore: _na7laScore,
       blueScore: _blueScore,
       isCompleted: true,
+      createdAt: customMatchDateTime,
     );
 
     try {
-      await context.read<MatchProvider>().saveMatch(match);
+      await context.read<MatchProvider>().saveMatchWithDate(match, customMatchDateTime);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم حفظ المباراة في الإحصائيات')),
+          const SnackBar(content: Text('تم حفظ المباراة وتاريخها بنجاح')),
         );
       }
     } catch (e) {
@@ -459,28 +488,44 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
     }
   }
 
-  MatchModel _buildCurrentMatch() {
+  MatchModel _getMatchForDisplay({required bool listen}) {
+    final auth = listen ? context.watch<AuthProvider>() : context.read<AuthProvider>();
+
+    if (!auth.isAdmin) {
+      final matchProvider =
+      listen ? context.watch<MatchProvider>() : context.read<MatchProvider>();
+      final latest = matchProvider.latestCompletedMatch;
+      if (latest != null) {
+        return latest;
+      }
+    }
+
     return MatchModel(
       id: 'temp_id',
-      title: _titleController.text,
+      title: _titleController.text.trim(),
       time: _formattedTime,
       na7laPlayers: _na7laSelected,
       bluePlayers: _blueSelected,
       na7laScore: _na7laScore,
       blueScore: _blueScore,
+      createdAt: _selectedDate,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final currentMatch = _buildCurrentMatch();
+    final auth = context.watch<AuthProvider>();
+    final isAdmin = auth.isAdmin;
+    final currentMatch = _getMatchForDisplay(listen: true);
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
+        backgroundColor: AppColors.scaffoldBg,
         appBar: AppBar(
           leading: const AppMenuButton(),
-          title: const Text('التشكيلة', style: TextStyle(color: Colors.white)),
+          title: const Text('التشكيلة',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           backgroundColor: AppColors.primaryHeader,
         ),
         body: SingleChildScrollView(
@@ -488,152 +533,228 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Titre, DatePicker et TimePicker du match
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    children: [
-                      TextField(
-                        controller: _titleController,
-                        decoration: const InputDecoration(
-                          labelText: 'Titre du match',
-                          border: OutlineInputBorder(),
-                          isDense: true,
+              if (isAdmin) ...[
+                // 1. Titre, DatePicker et TimePicker du match (Admin uniquement)
+                Card(
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      children: [
+                        TextField(
+                          controller: _titleController,
+                          decoration: const InputDecoration(
+                            labelText: 'عنوان المباراة',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          onChanged: (_) => setState(() {}),
                         ),
-                        onChanged: (_) => setState(() {}),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: InkWell(
+                                onTap: _pickDate,
+                                child: InputDecorator(
+                                  decoration: const InputDecoration(
+                                    labelText: 'تاريخ المباراة',
+                                    border: OutlineInputBorder(),
+                                    isDense: true,
+                                    prefixIcon: Icon(Icons.calendar_today, size: 18),
+                                  ),
+                                  child: Text(_formattedDate, style: const TextStyle(fontSize: 14)),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              flex: 2,
+                              child: InkWell(
+                                onTap: _pickTime,
+                                child: InputDecorator(
+                                  decoration: const InputDecoration(
+                                    labelText: 'توقيت المباراة',
+                                    border: OutlineInputBorder(),
+                                    isDense: true,
+                                    prefixIcon: Icon(Icons.access_time, size: 18),
+                                  ),
+                                  child: Text(_formattedTime, style: const TextStyle(fontSize: 14)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 15),
+
+                // Boutons de sélection des 9 joueurs par équipe (Couleurs primaires)
+                Row(
+                  children: [
+                    Expanded(
+                      child: GlossyButton(
+                        topColor: AppColors.na7laPrimary,
+                        bottomColor: AppColors.na7laPrimary.withValues(alpha: 0.75),
+                        onPressed: () =>
+                            _openPlayerSelector('Na7la Team', _na7laSelected, AppColors.na7laPrimary),
+                        icon: Icons.group,
+                        label: 'Na7la (${_na7laSelected.length}/9)',
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          // Bouton DatePicker interactif
-                          Expanded(
-                            flex: 3,
-                            child: InkWell(
-                              onTap: _pickDate,
-                              child: InputDecorator(
-                                decoration: const InputDecoration(
-                                  labelText: 'Date du match',
-                                  border: OutlineInputBorder(),
-                                  isDense: true,
-                                  prefixIcon: Icon(Icons.calendar_today, size: 18),
-                                ),
-                                child: Text(_formattedDate, style: const TextStyle(fontSize: 14)),
-                              ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: GlossyButton(
+                        topColor: AppColors.bluePrimary,
+                        bottomColor: AppColors.bluePrimary.withValues(alpha: 0.75),
+                        onPressed: () =>
+                            _openPlayerSelector('Blue Team', _blueSelected, AppColors.bluePrimary),
+                        icon: Icons.group,
+                        label: 'Blue (${_blueSelected.length}/9)',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 15),
+
+                // 2. Saisie des scores
+                Card(
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        Row(
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.remove, color: Colors.black45),
+                              onPressed: () => setState(
+                                      () => _na7laScore = (_na7laScore > 0) ? _na7laScore - 1 : 0),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          // Bouton TimePicker interactif
-                          Expanded(
-                            flex: 2,
-                            child: InkWell(
-                              onTap: _pickTime,
-                              child: InputDecorator(
-                                decoration: const InputDecoration(
-                                  labelText: 'Heure',
-                                  border: OutlineInputBorder(),
-                                  isDense: true,
-                                  prefixIcon: Icon(Icons.access_time, size: 18),
-                                ),
-                                child: Text(_formattedTime, style: const TextStyle(fontSize: 14)),
-                              ),
+                            Text('$_na7laScore',
+                                style: const TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.na7laPrimary)),
+                            IconButton(
+                              icon: const Icon(Icons.add, color: Colors.black45),
+                              onPressed: () => setState(() => _na7laScore++),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                        const Text('VS',
+                            style: TextStyle(
+                                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.grey)),
+                        Row(
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.remove, color: Colors.black45),
+                              onPressed: () => setState(
+                                      () => _blueScore = (_blueScore > 0) ? _blueScore - 1 : 0),
+                            ),
+                            Text('$_blueScore',
+                                style: const TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.blueDarkText)),
+                            IconButton(
+                              icon: const Icon(Icons.add, color: Colors.black45),
+                              onPressed: () => setState(() => _blueScore++),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ] else ...[
+                // En-tête moderne sport élégant pour le mode utilisateur (Affichage du dernier match)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [AppColors.primaryHeader, AppColors.primaryHeader.withValues(alpha: 0.8)],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.1),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
                       ),
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 15),
-
-              // Boutons de sélection des 9 joueurs par équipe
-              Row(
-                children: [
-                  Expanded(
-                    child: GlossyButton(
-                      topColor: AppColors.na7laGlossTop,
-                      bottomColor: AppColors.na7laGlossBottom,
-                      onPressed: () =>
-                          _openPlayerSelector('Na7la Team', _na7laSelected, AppColors.na7laPrimary),
-                      icon: Icons.group,
-                      label: 'Na7la (${_na7laSelected.length}/9)',
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: GlossyButton(
-                      topColor: AppColors.blueGlossTop,
-                      bottomColor: AppColors.blueGlossBottom,
-                      onPressed: () =>
-                          _openPlayerSelector('Blue Team', _blueSelected, AppColors.bluePrimary),
-                      icon: Icons.group,
-                      label: 'Blue (${_blueSelected.length}/9)',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 15),
-
-              // 2. Saisie des scores
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.remove, color: Colors.black45),
-                            onPressed: () => setState(
-                                    () => _na7laScore = (_na7laScore > 0) ? _na7laScore - 1 : 0),
-                          ),
-                          Text('$_na7laScore',
+                      const Icon(Icons.sports_soccer_rounded, color: Colors.white, size: 30),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'آخر مباراة ملعوبة',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              currentMatch.title,
                               style: const TextStyle(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.na7laPrimary)),
-                          IconButton(
-                            icon: const Icon(Icons.add, color: Colors.black45),
-                            onPressed: () => setState(() => _na7laScore++),
-                          ),
-                        ],
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      const Text('VS',
-                          style: TextStyle(
-                              fontSize: 20, fontWeight: FontWeight.bold, color: Colors.grey)),
-                      Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.remove, color: Colors.black45),
-                            onPressed: () => setState(
-                                    () => _blueScore = (_blueScore > 0) ? _blueScore - 1 : 0),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          currentMatch.time,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
                           ),
-                          Text('$_blueScore',
-                              style: const TextStyle(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.blueDarkText)),
-                          IconButton(
-                            icon: const Icon(Icons.add, color: Colors.black45),
-                            onPressed: () => setState(() => _blueScore++),
-                          ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ),
+              ],
               const SizedBox(height: 20),
 
-              // Aperçu interactif du Poster
-              const Text('التشكيلة :',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              // Aperçu interactif du Poster (Visible pour tous, affiche le dernier match pour les users)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('التشكيلة الرسمية :',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.navy)),
+                  if (!isAdmin)
+                    Text(
+                      '(${currentMatch.na7laScore} - ${currentMatch.blueScore})',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey),
+                    ),
+                ],
+              ),
               const SizedBox(height: 10),
               Center(
                 child: FittedBox(
@@ -642,7 +763,7 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
               ),
               const SizedBox(height: 20),
 
-              // Boutons d'action : Télécharger & Partager
+              // Boutons d'action : Télécharger & Partager (Accessibles à tous)
               Row(
                 children: [
                   Expanded(
@@ -654,7 +775,7 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
                       ),
                       onPressed: _isGenerating ? null : _generateAndDownloadImage,
                       icon: const Icon(Icons.download, color: Colors.white),
-                      label: const Text('Télécharger', style: TextStyle(color: Colors.white)),
+                      label: const Text('تحميل الأبيص', style: TextStyle(color: Colors.white)),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -666,22 +787,24 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: _isGenerating ? null : _generateAndShareImage,
-                      icon: const Icon(Icons.facebook, color: Colors.white),
-                      label: const Text('Partager', style: TextStyle(color: Colors.white)),
+                      icon: const Icon(Icons.share, color: Colors.white),
+                      label: const Text('مشاركة', style: TextStyle(color: Colors.white)),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
 
-              // Enregistrement du match (alimente les statistiques)
-              GlossyButton(
-                topColor: const Color(0xFF22C55E),
-                bottomColor: const Color(0xFF166534),
-                icon: Icons.save_rounded,
-                label: 'حفظ المباراة',
-                onPressed: (_na7laSelected.isEmpty && _blueSelected.isEmpty) ? null : _saveMatch,
-              ),
+              // Enregistrement du match (Réservé aux Admin)
+              if (isAdmin) ...[
+                GlossyButton(
+                  topColor: const Color(0xFF22C55E),
+                  bottomColor: const Color(0xFF166534),
+                  icon: Icons.save_rounded,
+                  label: 'حفظ المباراة',
+                  onPressed: (_na7laSelected.isEmpty && _blueSelected.isEmpty) ? null : _saveMatch,
+                ),
+              ],
             ],
           ),
         ),

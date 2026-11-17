@@ -13,17 +13,21 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  image_picker: ^1.1.2
   provider: ^6.1.5+1
   shared_preferences: ^2.5.6
   csv: ^8.0.0
   path_provider: ^2.1.6
   share_plus: ^13.3.1
-  firebase_core: ^5.1.0
-  cloud_firestore: ^7.1.0
-  firebase_storage: ^14.0.1
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.3.1
+  cloud_firestore: ^5.4.3
+  google_sign_in: ^6.2.2
   screenshot: ^3.0.0
   gal: ^3.0.0
+  firebase_storage: ^12.4.10
+  image_picker: ^1.2.4
+  # Retirés : firebase_storage et image_picker (l'image des actualités est
+  # maintenant le fichier local assets/images/mechaoui-news.jpeg).
 
 dev_dependencies:
   flutter_test:
@@ -41,6 +45,20 @@ flutter_icons:
 flutter:
   uses-material-design: true
 
-  # Activation des assets pour charger vos icônes de postes et images
+  # Images : icônes de postes, logo, image des actualités...
   assets:
     - assets/images/
+
+  # Polices arabes (les "family" doivent être identiques à AppTheme dans app_theme.dart).
+  # Copiez les fichiers dans assets/fonts/ et adaptez les noms de fichiers ci-dessous.
+  fonts:
+    - family: Bein      # titres, en-têtes, boutons
+      fonts:
+        - asset: assets/fonts/bein-2017-bold.ttf
+          weight: 700
+    - family:   Bein   #AmiraTypo       # texte courant
+      fonts:
+        - asset: assets/fonts/Zain-Regular.ttf #assets/fonts/Amira-Typo.ttf
+    - family: Bein   #InstaArabi      # décoratif (logo, grands titres)
+      fonts:
+        - asset: assets/fonts/bein-2017-bold.ttf
