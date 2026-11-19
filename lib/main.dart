@@ -11,7 +11,8 @@ import 'providers/match_provider.dart';
 import 'providers/news_provider.dart';
 import 'providers/player_provider.dart';
 import 'providers/auth_provider.dart'; // Importation du vrai AuthProvider Firebase
-import 'presentation/screens/home_screen.dart';
+import 'presentation/screens/stats_screen.dart';
+//import 'presentation/screens/home_screen.dart';
 import 'presentation/screens/news_screen.dart';
 import 'presentation/screens/admin_match_screen.dart';
 import 'presentation/screens/players_management_screen.dart';

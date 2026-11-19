@@ -526,7 +526,21 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
           leading: const AppMenuButton(),
           title: const Text('التشكيلة',
               style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          flexibleSpace: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.bluePrimary,
+                  AppColors.primaryHeader,
+                  AppColors.na7laPrimary,
+                ],
+                begin: Alignment.centerRight,
+                end: Alignment.centerLeft,
+              ),
+            ),
+          ),
           backgroundColor: AppColors.primaryHeader,
+          elevation: 0,
         ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),

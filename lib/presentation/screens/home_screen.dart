@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/services/csv_export_service.dart';
 import '../../providers/match_provider.dart';
 import '../../providers/player_provider.dart';
 import '../widgets/app_menu_button.dart';
@@ -49,21 +47,6 @@ class _HomeScreenState extends State<HomeScreen> {
             style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
           ),
           backgroundColor: AppColors.primaryHeader,
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.ios_share, color: Colors.white),
-              tooltip: 'Exporter CSV',
-              onPressed: () async {
-                HapticFeedback.mediumImpact();
-                await CsvExportService.exportAndSharePlayers(provider.allPlayers);
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.restart_alt, color: Colors.white),
-              tooltip: 'Réinitialiser les scores',
-              onPressed: () => PlayerDialogs.showResetConfirmDialog(context),
-            ),
-          ],
         ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -154,91 +137,91 @@ class _HomeScreenState extends State<HomeScreen> {
               provider.isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : displayedPlayers.isEmpty
-                      ? const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Text('لا توجد نتائج مطابقة.', style: TextStyle(color: Colors.grey)),
-                          ),
-                        )
-                      : Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.navy.withValues(alpha: 0.12),
-                                blurRadius: 12,
-                                offset: const Offset(0, 5),
-                              ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: Material(
-                              color: Colors.white,
-                              child: ListView.separated(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: displayedPlayers.length,
-                                separatorBuilder: (_, _) => const Divider(height: 1),
-                                itemBuilder: (context, index) {
-                                  final player = displayedPlayers[index];
-                                  final int na7laCount = player.na7laScore;
-                                  final int blueCount = player.blueScore;
+                  ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('لا توجد نتائج مطابقة.', style: TextStyle(color: Colors.grey)),
+                ),
+              )
+                  : Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.navy.withValues(alpha: 0.12),
+                      blurRadius: 12,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Material(
+                    color: Colors.white,
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: displayedPlayers.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final player = displayedPlayers[index];
+                        final int na7laCount = player.na7laScore;
+                        final int blueCount = player.blueScore;
 
-                                  // Étoile aux couleurs de l'équipe préférée du joueur
-                                  Icon starIcon;
-                                  if (na7laCount > blueCount) {
-                                    starIcon = const Icon(Icons.star, color: AppColors.na7laPrimary, size: 20);
-                                  } else if (na7laCount < blueCount) {
-                                    starIcon = const Icon(Icons.star, color: AppColors.bluePrimary, size: 20);
-                                  } else {
-                                    starIcon = const Icon(Icons.star_border, color: Colors.grey, size: 20);
-                                  }
+                        // Étoile aux couleurs de l'équipe préférée du joueur
+                        Icon starIcon;
+                        if (na7laCount > blueCount) {
+                          starIcon = const Icon(Icons.star, color: AppColors.na7laPrimary, size: 20);
+                        } else if (na7laCount < blueCount) {
+                          starIcon = const Icon(Icons.star, color: AppColors.bluePrimary, size: 20);
+                        } else {
+                          starIcon = const Icon(Icons.star_border, color: Colors.grey, size: 20);
+                        }
 
-                                  return ListTile(
-                                    onTap: () => showPlayerDetailSheet(context, player),
-                                    leading: CircleAvatar(
-                                      backgroundColor: AppColors.navyLight.withValues(alpha: 0.2),
-                                      child: Text(
-                                        '${index + 1}',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.navy),
-                                      ),
-                                    ),
-                                    title: Text(
-                                      player.name,
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                                    ),
-                                    subtitle: Text(
-                                      'المجموع: ${player.totalMatches} مباراة',
-                                      style: const TextStyle(fontSize: 12, color: Colors.grey),
-                                    ),
-                                    trailing: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          crossAxisAlignment: CrossAxisAlignment.end,
-                                          children: [
-                                            Text(
-                                              'Na7la: $na7laCount',
-                                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.na7laDarkText),
-                                            ),
-                                            Text(
-                                              'Blue: $blueCount',
-                                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.blueDarkText),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(width: 12),
-                                        starIcon,
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
+                        return ListTile(
+                          onTap: () => showPlayerDetailSheet(context, player),
+                          leading: CircleAvatar(
+                            backgroundColor: AppColors.navyLight.withValues(alpha: 0.2),
+                            child: Text(
+                              '${index + 1}',
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.navy),
                             ),
                           ),
-                        ),
+                          title: Text(
+                            player.name,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          ),
+                          subtitle: Text(
+                            'المجموع: ${player.totalMatches} مباراة',
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    'Na7la: $na7laCount',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.na7laDarkText),
+                                  ),
+                                  Text(
+                                    'Blue: $blueCount',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.blueDarkText),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(width: 12),
+                              starIcon,
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
               const SizedBox(height: 40),
             ],
           ),
@@ -247,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onPressed: () => PlayerDialogs.showAddPlayerDialog(context),
           backgroundColor: AppColors.primaryHeader,
           icon: const Icon(Icons.person_add, color: Colors.white),
-          label: const Text('لاعب جديد', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          label: const Text('ملاعبي جديد', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         ),
       ),
     );

@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:na7la_vs_blue/core/navigation/app_navigation.dart';
-import 'package:na7la_vs_blue/data/models/match_model.dart';
-import 'package:na7la_vs_blue/data/models/player_model.dart';
-import 'package:na7la_vs_blue/data/models/team_stats.dart';
-import 'package:na7la_vs_blue/main.dart';
-import 'package:na7la_vs_blue/presentation/screens/news_screen.dart';
-import 'package:na7la_vs_blue/presentation/screens/welcome_screen.dart';
-import 'package:na7la_vs_blue/presentation/widgets/app_bottom_bar.dart';
-import 'package:na7la_vs_blue/presentation/widgets/teams_comparison_table.dart';
-import 'package:na7la_vs_blue/providers/match_provider.dart';
-import 'package:na7la_vs_blue/providers/player_provider.dart';
+import 'package:mechaoui_foot/core/navigation/app_navigation.dart';
+import 'package:mechaoui_foot/data/models/match_model.dart';
+import 'package:mechaoui_foot/data/models/player_model.dart';
+import 'package:mechaoui_foot/data/models/team_stats.dart';
+import 'package:mechaoui_foot/main.dart';
+import 'package:mechaoui_foot/presentation/screens/news_screen.dart';
+import 'package:mechaoui_foot/presentation/screens/welcome_screen.dart';
+import 'package:mechaoui_foot/presentation/widgets/app_bottom_bar.dart';
+import 'package:mechaoui_foot/presentation/widgets/teams_comparison_table.dart';
+import 'package:mechaoui_foot/providers/match_provider.dart';
+import 'package:mechaoui_foot/providers/player_provider.dart';
 
 /// Faux providers : `implements` n'exécute pas le constructeur des vrais providers,
 /// donc Firestore n'est jamais appelé (pas besoin de Firebase.initializeApp).

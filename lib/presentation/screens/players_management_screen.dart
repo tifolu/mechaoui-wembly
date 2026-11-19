@@ -48,7 +48,21 @@ class PlayersManagementScreen extends StatelessWidget {
           'أولاد الجمعية',
           style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                AppColors.bluePrimary,
+                AppColors.primaryHeader,
+                AppColors.na7laPrimary,
+              ],
+              begin: Alignment.centerRight,
+              end: Alignment.centerLeft,
+            ),
+          ),
+        ),
         backgroundColor: AppColors.primaryHeader,
+        elevation: 0,
       ),
       body: Column(
         children: [
@@ -56,82 +70,169 @@ class PlayersManagementScreen extends StatelessWidget {
           if (players.isNotEmpty)
             Container(
               margin: const EdgeInsets.all(12),
-              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: AppColors.bluePrimary.withValues(alpha: 0.16),
+                  width: 1.2,
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
+                    color: AppColors.bluePrimary.withValues(alpha: 0.06),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5),
                   ),
                 ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'نسبة الفوز لكل فريق',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1E293B)),
-                      ),
-                      Text(
-                        'المباريات : $grandTotal مباراة ',
-                        style: const TextStyle(color: Colors.grey, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: SizedBox(
-                      height: 12,
-                      child: grandTotal == 0
-                          ? Container(color: Colors.grey.shade300)
-                          : Row(
-                        children: [
-                          if (totalNa7laMatches > 0)
-                            Flexible(
-                              flex: totalNa7laMatches,
-                              child: Container(color: AppColors.na7laPrimary),
-                            ),
-                          if (totalBlueMatches > 0)
-                            Flexible(
-                              flex: totalBlueMatches,
-                              child: Container(color: AppColors.bluePrimary),
-                            ),
-                        ],
+                  Container(
+                    height: 4,
+                    width: double.infinity,
+                    decoration: const BoxDecoration(
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                      gradient: LinearGradient(
+                        colors: [AppColors.na7laPrimary, AppColors.bluePrimary],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Container(width: 10, height: 10, decoration: const BoxDecoration(color: AppColors.na7laPrimary, shape: BoxShape.circle)),
-                          const SizedBox(width: 5),
-                          Text(
-                            'Na7la : ${na7laGlobalPercent.toStringAsFixed(1)}%',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.na7laDarkText),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 4,
+                                  height: 16,
+                                  decoration: const BoxDecoration(
+                                    borderRadius: BorderRadius.all(Radius.circular(4)),
+                                    gradient: LinearGradient(
+                                      colors: [AppColors.na7laPrimary, AppColors.bluePrimary],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                const Text(
+                                  'نسبة الفوز لكل فريق',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14.5,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: AppColors.bluePrimary.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                'المباريات : $grandTotal مباراة ',
+                                style: const TextStyle(
+                                  color: AppColors.blueDarkText,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: SizedBox(
+                            height: 12,
+                            child: grandTotal == 0
+                                ? Container(color: Colors.grey.shade300)
+                                : Row(
+                              children: [
+                                if (totalNa7laMatches > 0)
+                                  Flexible(
+                                    flex: totalNa7laMatches,
+                                    child: Container(color: AppColors.na7laPrimary),
+                                  ),
+                                if (totalBlueMatches > 0)
+                                  Flexible(
+                                    flex: totalBlueMatches,
+                                    child: Container(color: AppColors.bluePrimary),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          Container(width: 10, height: 10, decoration: const BoxDecoration(color: AppColors.bluePrimary, shape: BoxShape.circle)),
-                          const SizedBox(width: 5),
-                          Text(
-                            'Blue : ${blueGlobalPercent.toStringAsFixed(1)}%',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.blueDarkText),
-                          ),
-                        ],
-                      ),
-                    ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: AppColors.na7laPrimary.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 9,
+                                    height: 9,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.na7laPrimary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Na7la : ${na7laGlobalPercent.toStringAsFixed(1)}%',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.na7laDarkText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: AppColors.bluePrimary.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 9,
+                                    height: 9,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.bluePrimary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Blue : ${blueGlobalPercent.toStringAsFixed(1)}%',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.blueDarkText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -142,7 +243,7 @@ class PlayersManagementScreen extends StatelessWidget {
             child: provider.isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : players.isEmpty
-                ? const Center(child: Text('Aucun joueur. Ajoutez-en avec le bouton +.'))
+                ? const Center(child: Text(' تحبش تزيد ملاعبي ؟ :حاليا ماثمة حتى ملاعبي'))
                 : ListView.builder(
               padding: const EdgeInsets.only(top: 0, bottom: 90),
               itemCount: players.length,
@@ -155,9 +256,10 @@ class PlayersManagementScreen extends StatelessWidget {
       floatingActionButton: isAdmin
           ? FloatingActionButton.extended(
         onPressed: () => showPlayerForm(context),
-        backgroundColor: AppColors.primaryHeader,
-        icon: const Icon(Icons.person_add, color: Colors.white),
-        label: const Text('Joueur',
+        backgroundColor: AppColors.na7laPrimary,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.person_2_rounded, color: Colors.white),
+        label: const Text('ملاعبي جديد',
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       )
           : null,
@@ -179,12 +281,29 @@ class _PlayerTile extends StatelessWidget {
     final double na7laPercent = total == 0 ? 50 : (na7laMatches / total) * 100;
     final double bluePercent = total == 0 ? 50 : 100 - na7laPercent;
 
-    return Card(
+    final Color dominantAccent = na7laMatches > blueMatches
+        ? AppColors.na7laPrimary
+        : (blueMatches > na7laMatches ? AppColors.bluePrimary : AppColors.primaryHeader);
+
+    return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: dominantAccent.withValues(alpha: 0.22),
+          width: 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.bluePrimary.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(13),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -199,7 +318,7 @@ class _PlayerTile extends StatelessWidget {
                         child: Text(
                           player.name,
                           style: const TextStyle(
-                            fontSize: 17,
+                            fontSize: 16.5,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF1E293B),
                           ),
@@ -210,8 +329,12 @@ class _PlayerTile extends StatelessWidget {
                 ),
                 // Bouton Modifier (Réservé aux Admin)
                 IconButton(
-                  icon: Icon(Icons.edit_outlined, size: 20, color: isAdmin ? Colors.grey : Colors.grey.shade300),
-                  tooltip: 'Modifier',
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    size: 20,
+                    color: isAdmin ? AppColors.bluePrimary : Colors.grey.shade300,
+                  ),
+                  tooltip: 'تغيير المعطيات',
                   visualDensity: VisualDensity.compact,
                   onPressed: isAdmin
                       ? () => showPlayerForm(context, player: player)
@@ -223,8 +346,12 @@ class _PlayerTile extends StatelessWidget {
                 ),
                 // Bouton Supprimer (Réservé aux Admin)
                 IconButton(
-                  icon: Icon(Icons.delete_outline, size: 20, color: isAdmin ? Colors.redAccent : Colors.red.shade100),
-                  tooltip: 'Supprimer',
+                  icon: Icon(
+                    Icons.delete_outline,
+                    size: 20,
+                    color: isAdmin ? Colors.redAccent : Colors.red.shade100,
+                  ),
+                  tooltip: 'خرجوه م الجمعية',
                   visualDensity: VisualDensity.compact,
                   onPressed: isAdmin
                       ? () => PlayerDialogs.showDeleteConfirmDialog(context, player)
@@ -262,7 +389,7 @@ class _PlayerTile extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 7),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -318,10 +445,18 @@ class _PositionAssetBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.all(7),
       decoration: BoxDecoration(
-        color: AppColors.primaryHeader.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(10),
+        gradient: LinearGradient(
+          colors: [
+            AppColors.na7laPrimary.withValues(alpha: 0.14),
+            AppColors.bluePrimary.withValues(alpha: 0.14),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppColors.bluePrimary.withValues(alpha: 0.18),
+        ),
       ),
       child: Image.asset(
         _getAssetPathForPosition(position),
@@ -363,23 +498,39 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
         }
 
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
           titlePadding: EdgeInsets.zero,
           title: Container(
             padding: const EdgeInsets.all(16),
             decoration: const BoxDecoration(
-              color: AppColors.primaryHeader,
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.bluePrimary,
+                  AppColors.primaryHeader,
+                  AppColors.na7laPrimary,
+                ],
+                begin: Alignment.centerRight,
+                end: Alignment.centerLeft,
+              ),
               borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(20),
-                topRight: Radius.circular(20),
+                topLeft: Radius.circular(22),
+                topRight: Radius.circular(22),
               ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.sports_soccer, color: Colors.white),
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.sports_soccer, color: Colors.white, size: 20),
+                ),
                 const SizedBox(width: 10),
                 Text(
-                  player == null ? 'Nouveau Joueur' : 'Modifier le Joueur',
+                  player == null ? 'ملاعبي جديد' : 'بدلو المعطيات',
                   style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                 ),
               ],
@@ -398,9 +549,15 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                     autofocus: player == null,
                     textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(
-                      labelText: 'Nom du joueur',
-                      prefixIcon: const Icon(Icons.person_outline),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      labelText: 'إسم الملاعبي',
+                      prefixIcon: const Icon(Icons.person_outline, color: AppColors.bluePrimary),
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: AppColors.bluePrimary, width: 1.8),
+                      ),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                       errorText: nameError,
                       isDense: true,
                     ),
@@ -410,9 +567,15 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                     initialValue: position,
                     isExpanded: true,
                     decoration: InputDecoration(
-                      labelText: 'Poste de jeu',
-                      prefixIcon: const Icon(Icons.sports),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      labelText: 'مركز الملاعبي',
+                      prefixIcon: const Icon(Icons.sports, color: AppColors.na7laPrimary),
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: AppColors.na7laPrimary, width: 1.8),
+                      ),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                       isDense: true,
                     ),
                     items: [
@@ -437,7 +600,7 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                   ),
                   const SizedBox(height: 16),
                   const Text(
-                    'Historique des matchs par équipe :',
+                    'قداش لعب من ماتش مع الفريقين:',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey),
                   ),
                   const SizedBox(height: 8),
@@ -452,7 +615,13 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                           decoration: InputDecoration(
                             labelText: 'Na7la',
                             prefixIcon: const Icon(Icons.shield, color: AppColors.na7laPrimary, size: 20),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            filled: true,
+                            fillColor: AppColors.na7laPrimary.withValues(alpha: 0.04),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: const BorderSide(color: AppColors.na7laPrimary, width: 1.8),
+                            ),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                             isDense: true,
                           ),
                         ),
@@ -467,7 +636,13 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                           decoration: InputDecoration(
                             labelText: 'Blue',
                             prefixIcon: const Icon(Icons.shield, color: AppColors.bluePrimary, size: 20),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            filled: true,
+                            fillColor: AppColors.bluePrimary.withValues(alpha: 0.04),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: const BorderSide(color: AppColors.bluePrimary, width: 1.8),
+                            ),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                             isDense: true,
                           ),
                         ),
@@ -479,15 +654,15 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.grey.shade300),
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.bluePrimary.withValues(alpha: 0.16)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'Aperçu de la jauge :',
+                          'النسبة',
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey),
                         ),
                         const SizedBox(height: 6),
@@ -502,7 +677,7 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                                 if (n > 0)
                                   Flexible(
                                     flex: n,
-                                    child: Container(color: AppColors.na7laPrimary),
+                                    child: Container(color: AppColors.na7laDarkText),
                                   ),
                                 if (b > 0)
                                   Flexible(
@@ -529,19 +704,28 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
             ),
           ),
           actions: [
-            TextButton(
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.grey.shade200,
+                foregroundColor: Colors.grey.shade800,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Annuler', style: TextStyle(color: Colors.grey)),
+              child: const Text(
+                'مش لازم',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primaryHeader,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                backgroundColor: AppColors.bluePrimary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: () {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) {
-                  setS(() => nameError = 'Le nom est obligatoire');
+                  setS(() => nameError = 'إسم الملاعبي ضروري');
                   return;
                 }
                 HapticFeedback.mediumImpact();
@@ -553,7 +737,10 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                 }
                 Navigator.pop(ctx);
               },
-              child: Text(player == null ? 'Ajouter' : 'Enregistrer'),
+              child: Text(
+                player == null ? 'زيدو للقائمة' : 'تأكيد',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         );

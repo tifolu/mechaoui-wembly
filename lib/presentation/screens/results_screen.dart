@@ -372,7 +372,21 @@ class _ResultsScreenState extends State<ResultsScreen> {
             'سجل النتائج والمباريات',
             style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
           ),
+          flexibleSpace: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.bluePrimary,
+                  AppColors.primaryHeader,
+                  AppColors.na7laPrimary,
+                ],
+                begin: Alignment.centerRight,
+                end: Alignment.centerLeft,
+              ),
+            ),
+          ),
           backgroundColor: AppColors.primaryHeader,
+          elevation: 0,
         ),
         body: Column(
           children: [

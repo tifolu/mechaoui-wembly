@@ -4,18 +4,19 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/navigation/app_navigation.dart';
 
+import 'about_app_sheet.dart';
 import 'app_logo.dart';
-import '../../providers/auth_provider.dart'; //
-/// Menu hamburger sportif (liste déroulante sombre) à placer dans `AppBar(leading: ...)`.
+import '../../providers/auth_provider.dart';
+/// Menu hamburger sportif (liste déroulante sombre) à placer dans `AppBars(leading:...)`.
 class AppMenuButton extends StatelessWidget {
   const AppMenuButton({super.key});
 
   static const List<({int page, String label, IconData icon})> _entries = [
     (page: AppNavigation.home, label: 'الاستقبال', icon: Icons.home_rounded),
-    (page: AppNavigation.teams, label: 'الفرق', icon: Icons.groups_rounded),
+    (page: AppNavigation.teams, label: 'التشكيلية', icon: Icons.groups_rounded),
     (page: AppNavigation.players, label: 'الملاعبية', icon: Icons.directions_run_rounded),
     (page: AppNavigation.results, label: 'النتائج', icon: Icons.emoji_events_rounded),
-    (page: AppNavigation.stats, label: 'التحليل', icon: Icons.insights_rounded),
+    (page: AppNavigation.stats, label: 'الإحصائيات', icon: Icons.insights_rounded),
   ];
 
   @override
@@ -41,6 +42,8 @@ class AppMenuButton extends StatelessWidget {
           HapticFeedback.selectionClick();
           if (value == 'logout') {
             authProvider.signOut();
+          } else if (value == 'about') {
+            showAboutAppSheet(context);
           } else if (value is int) {
             AppNavigation.tabIndex.value = value;
           }
@@ -86,11 +89,46 @@ class AppMenuButton extends StatelessWidget {
               ),
             ),
 
-          // Séparateur avant la déconnexion
+          // Séparateur avant « À propos » et la déconnexion
           const PopupMenuItem<dynamic>(
             enabled: false,
             height: 12,
             child: Divider(color: Colors.white24, height: 1),
+          ),
+
+          // À propos de l'application
+          PopupMenuItem<dynamic>(
+            value: 'about',
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Row(
+                children: [
+                  SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Icon(Icons.info_outline_rounded,
+                        size: 20, color: AppColors.accentGold),
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'حول التطبيق',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.chevron_left_rounded, size: 20, color: Colors.white54),
+                ],
+              ),
+            ),
           ),
 
           // Option de déconnexion (Logout)
@@ -113,7 +151,7 @@ class AppMenuButton extends StatelessWidget {
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'تسجيل الخروج',
+                      ' سكرلي البرنامج',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
