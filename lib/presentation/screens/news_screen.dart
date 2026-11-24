@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../core/constants/app_colors.dart';
 import '../widgets/app_menu_button.dart';
 
@@ -107,6 +108,24 @@ class _NewsScreenState extends State<NewsScreen> {
   }
 
   bool _isSaving = false;
+
+  User? _tryGetCurrentUser() {
+    try {
+      return FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Priorité au displayName, sinon la partie de l'email avant @,
+  /// sinon le nom générique.
+  String _resolveAuthorName(User? user) {
+    final displayName = user?.displayName?.trim() ?? '';
+    if (displayName.isNotEmpty) return displayName;
+    final email = user?.email ?? '';
+    if (email.contains('@')) return email.split('@').first;
+    return 'مشجع';
+  }
 
   Widget _buildNewsImage(String imageSource, {double height = _newsImageHeight}) {
     final effectiveSource =
@@ -466,7 +485,9 @@ class _NewsScreenState extends State<NewsScreen> {
 
   void _openCommentsModal(NewsItem news) {
     final commentController = TextEditingController();
-    final authorController = TextEditingController(text: 'مشجع');
+
+    final User? currentUser = _tryGetCurrentUser();
+    final String authorName = _resolveAuthorName(currentUser);
 
     showModalBottomSheet(
       context: context,
@@ -590,7 +611,7 @@ class _NewsScreenState extends State<NewsScreen> {
                       child: TextField(
                         controller: commentController,
                         decoration: InputDecoration(
-                          hintText: 'خليلنا تعليق ً...',
+                          hintText: 'خليلنا تعليق...',
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                             borderSide: const BorderSide(color: AppColors.bluePrimary, width: 1.5),
@@ -611,11 +632,9 @@ class _NewsScreenState extends State<NewsScreen> {
                         if (commentController.text.trim().isEmpty) return;
 
                         final newComment = CommentItem(
-                          author: authorController.text.trim().isNotEmpty
-                              ? authorController.text.trim()
-                              : 'مشجع',
+                          author: authorName,
                           text: commentController.text.trim(),
-                          time: 'الآن',
+                          time: NewsItem.formatDateTime(DateTime.now()),
                         );
 
                         final updatedComments = news.comments.map((c) => c.toMap()).toList()

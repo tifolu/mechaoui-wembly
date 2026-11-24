@@ -4,7 +4,8 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/player_model.dart';
 import '../../providers/player_provider.dart';
-import '../../providers/auth_provider.dart'; // Importation du fournisseur d'authentification
+import '../../providers/match_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../widgets/app_menu_button.dart';
 import '../widgets/player_dialogs.dart';
 
@@ -23,22 +24,50 @@ class PlayersManagementScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<PlayerProvider>();
-    final auth = context.watch<AuthProvider>(); // Écoute du statut admin
+    final matchProvider = context.watch<MatchProvider>();
+    final auth = context.watch<AuthProvider>();
     final isAdmin = auth.isAdmin;
 
-    final players = [...provider.allPlayers]
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-
-    // Calcul global des matchs joués pour la jauge récapitulative en haut
-    int totalNa7laMatches = 0;
-    int totalBlueMatches = 0;
-    for (var p in players) {
-      totalNa7laMatches += p.na7laScore;
-      totalBlueMatches += p.blueScore;
+    // Tri : par poste (ordre de kPlayerPositions) puis par nom
+    int positionRank(String pos) {
+      final idx = kPlayerPositions.indexOf(pos);
+      return idx == -1 ? kPlayerPositions.length : idx;
     }
-    final int grandTotal = totalNa7laMatches + totalBlueMatches;
-    final double na7laGlobalPercent = grandTotal == 0 ? 50 : (totalNa7laMatches / grandTotal) * 100;
-    final double blueGlobalPercent = grandTotal == 0 ? 50 : 100 - na7laGlobalPercent;
+
+    final players = [...provider.allPlayers]
+      ..sort((a, b) {
+        final posCompare =
+        positionRank(a.position).compareTo(positionRank(b.position));
+        if (posCompare != 0) return posCompare;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+
+    // ============================================================
+    // Calcul DYNAMIQUE des victoires à partir de Firebase
+    // (matchs complétés, comparaison na7laScore vs blueScore)
+    // ============================================================
+    final completedMatches = matchProvider.completedMatches;
+    final int completedCount = completedMatches.length;
+
+    int na7laWins = 0;
+    int blueWins = 0;
+    int draws = 0;
+    for (var match in completedMatches) {
+      if (match.na7laScore > match.blueScore) {
+        na7laWins++;
+      } else if (match.blueScore > match.na7laScore) {
+        blueWins++;
+      } else {
+        draws++;
+      }
+    }
+
+    final double na7laGlobalPercent =
+    completedCount == 0 ? 0 : (na7laWins / completedCount) * 100;
+    final double blueGlobalPercent =
+    completedCount == 0 ? 0 : (blueWins / completedCount) * 100;
+    final double drawsGlobalPercent =
+    completedCount == 0 ? 0 : (draws / completedCount) * 100;
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBg,
@@ -66,21 +95,21 @@ class PlayersManagementScreen extends StatelessWidget {
       ),
       body: Column(
         children: [
-          // Jauge globale de répartition des matchs joués (Na7la vs Blue)
-          if (players.isNotEmpty)
+          // Jauge récapitulative des victoires (thème sombre « stade de nuit »)
+          if (completedMatches.isNotEmpty)
             Container(
               margin: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
+                color: AppColors.navy,
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: AppColors.bluePrimary.withValues(alpha: 0.16),
-                  width: 1.2,
+                  color: AppColors.accentGold.withValues(alpha: 0.45),
+                  width: 1,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.bluePrimary.withValues(alpha: 0.06),
-                    blurRadius: 12,
+                    color: AppColors.navyDark.withValues(alpha: 0.25),
+                    blurRadius: 10,
                     offset: const Offset(0, 5),
                   ),
                 ],
@@ -88,16 +117,6 @@ class PlayersManagementScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    height: 4,
-                    width: double.infinity,
-                    decoration: const BoxDecoration(
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                      gradient: LinearGradient(
-                        colors: [AppColors.na7laPrimary, AppColors.bluePrimary],
-                      ),
-                    ),
-                  ),
                   Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(
@@ -124,21 +143,22 @@ class PlayersManagementScreen extends StatelessWidget {
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 14.5,
-                                    color: Color(0xFF1E293B),
+                                    color: Colors.white,
                                   ),
                                 ),
                               ],
                             ),
+                            // Compteur de matchs (jeton blanc translucide)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                               decoration: BoxDecoration(
-                                color: AppColors.bluePrimary.withValues(alpha: 0.08),
+                                color: Colors.white.withValues(alpha: 0.08),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                'المباريات : $grandTotal مباراة ',
+                                'المباريات : $completedCount مباراة ',
                                 style: const TextStyle(
-                                  color: AppColors.blueDarkText,
+                                  color: Colors.white70,
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -147,22 +167,28 @@ class PlayersManagementScreen extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 12),
+                        // Barre segmentée : victoires Na7la / nuls / victoires Blue
                         ClipRRect(
                           borderRadius: BorderRadius.circular(10),
                           child: SizedBox(
                             height: 12,
-                            child: grandTotal == 0
-                                ? Container(color: Colors.grey.shade300)
+                            child: completedCount == 0
+                                ? Container(color: Colors.white.withValues(alpha: 0.15))
                                 : Row(
                               children: [
-                                if (totalNa7laMatches > 0)
+                                if (na7laWins > 0)
                                   Flexible(
-                                    flex: totalNa7laMatches,
+                                    flex: na7laWins,
                                     child: Container(color: AppColors.na7laPrimary),
                                   ),
-                                if (totalBlueMatches > 0)
+                                if (draws > 0)
                                   Flexible(
-                                    flex: totalBlueMatches,
+                                    flex: draws,
+                                    child: Container(color: Colors.grey.shade400),
+                                  ),
+                                if (blueWins > 0)
+                                  Flexible(
+                                    flex: blueWins,
                                     child: Container(color: AppColors.bluePrimary),
                                   ),
                               ],
@@ -170,66 +196,156 @@ class PlayersManagementScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: AppColors.na7laPrimary.withValues(alpha: 0.10),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 9,
-                                    height: 9,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.na7laPrimary,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Na7la : ${na7laGlobalPercent.toStringAsFixed(1)}%',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.na7laDarkText,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                        // Scoreboard sportif : plus clair que la carte (navy → navyLight)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                AppColors.navy,
+                                AppColors.navyLight,
+                              ],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: AppColors.bluePrimary.withValues(alpha: 0.10),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 9,
-                                    height: 9,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.bluePrimary,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Blue : ${blueGlobalPercent.toStringAsFixed(1)}%',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.blueDarkText,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppColors.accentGold.withValues(alpha: 0.5),
+                              width: 1,
                             ),
-                          ],
+                          ),
+                          child: Row(
+                            children: [
+                              // Victoires Na7la
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    const Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.emoji_events_rounded,
+                                            size: 13, color: AppColors.na7laPrimary),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Na7la',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      '${na7laGlobalPercent.toStringAsFixed(1)}%',
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w900,
+                                        color: AppColors.na7laPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              // Séparateur doré
+                              Container(
+                                width: 1,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.transparent,
+                                      AppColors.accentGold.withValues(alpha: 0.7),
+                                      Colors.transparent,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              // Matchs nuls
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    const Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.handshake_rounded,
+                                            size: 13, color: AppColors.scaffoldBg),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'تعادل',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      '${drawsGlobalPercent.toStringAsFixed(1)}%',
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w900,
+                                        color: AppColors.scaffoldBg,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              // Séparateur doré
+                              Container(
+                                width: 1,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.transparent,
+                                      AppColors.accentGold.withValues(alpha: 0.7),
+                                      Colors.transparent,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              // Victoires Blue
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    const Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.emoji_events_rounded,
+                                            size: 13, color: AppColors.bluePrimary),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Blue',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      '${blueGlobalPercent.toStringAsFixed(1)}%',
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w900,
+                                        color: AppColors.bluePrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -238,7 +354,7 @@ class PlayersManagementScreen extends StatelessWidget {
               ),
             ),
 
-          // Liste des joueurs avec leur jauge individuelle
+          // Liste des joueurs avec leur jauge individuelle (triée par poste puis nom)
           Expanded(
             child: provider.isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -278,8 +394,9 @@ class _PlayerTile extends StatelessWidget {
     final blueMatches = player.blueScore;
     final total = player.totalMatches;
 
-    final double na7laPercent = total == 0 ? 50 : (na7laMatches / total) * 100;
-    final double bluePercent = total == 0 ? 50 : 100 - na7laPercent;
+    // 0% pour les deux équipes si le joueur n'a joué aucun match
+    final double na7laPercent = total == 0 ? 0 : (na7laMatches / total) * 100;
+    final double bluePercent = total == 0 ? 0 : (blueMatches / total) * 100;
 
     final Color dominantAccent = na7laMatches > blueMatches
         ? AppColors.na7laPrimary
@@ -320,7 +437,7 @@ class _PlayerTile extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 16.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF1E293B),
+                            color: AppColors.navyDark,
                           ),
                         ),
                       ),
@@ -462,7 +579,7 @@ class _PositionAssetBadge extends StatelessWidget {
         _getAssetPathForPosition(position),
         width: 24,
         height: 24,
-        errorBuilder: (context, error, stackTrace) => const Icon(Icons.sports_soccer, size: 24, color: Colors.grey),
+        errorBuilder: (_, _, _) => const Icon(Icons.sports_soccer, size: 24, color: Colors.grey),
       ),
     );
   }
@@ -484,8 +601,9 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
         final n = int.tryParse(na7laCtrl.text) ?? 0;
         final b = int.tryParse(blueCtrl.text) ?? 0;
         final total = n + b;
-        final pn = total == 0 ? 50 : (n * 100 / total).round();
-        final bn = 100 - pn;
+        // 0% pour les deux équipes quand aucun match n'est saisi
+        final pn = total == 0 ? 0 : (n * 100 / total).round();
+        final bn = total == 0 ? 0 : (b * 100 / total).round();
 
         String getAssetForDropdown(String pos) {
           switch (pos.toLowerCase()) {
@@ -588,7 +706,7 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                                 getAssetForDropdown(p),
                                 width: 20,
                                 height: 20,
-                                errorBuilder: (c, e, s) => const Icon(Icons.sports, size: 20),
+                                errorBuilder: (_, _, _) => const Icon(Icons.sports, size: 20),
                               ),
                               const SizedBox(width: 8),
                               Text(p),
