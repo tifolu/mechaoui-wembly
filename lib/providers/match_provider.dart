@@ -38,7 +38,7 @@ class MatchProvider extends ChangeNotifier {
         .listen(
           (snapshot) {
         _matches = snapshot.docs.map((doc) {
-          final data = doc.data() as Map<String, dynamic>;
+          final data = doc.data();
           return MatchModel.fromMap(doc.id, data);
         }).toList();
         _isLoading = false;

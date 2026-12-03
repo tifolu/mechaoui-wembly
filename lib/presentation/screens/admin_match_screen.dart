@@ -392,20 +392,9 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
             children: [
               Radio<bool>(
                 value: value,
-                groupValue: _isCompleted,
                 activeColor: activeColor,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 visualDensity: VisualDensity.compact,
-                onChanged: (newVal) {
-                  if (newVal == null) return;
-                  setState(() {
-                    _isCompleted = newVal;
-                    if (!_isCompleted) {
-                      _na7laScore = 0;
-                      _blueScore = 0;
-                    }
-                  });
-                },
               ),
               Icon(
                 icon,
@@ -1087,22 +1076,35 @@ class _AdminMatchScreenState extends State<AdminMatchScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
                         child: Column(
                           children: [
-                            Row(
-                              children: [
-                                _buildStatusRadioOption(
-                                  value: false,
-                                  label: 'غير منتهية (0-0)',
-                                  icon: Icons.schedule_rounded,
-                                  activeColor: AppColors.na7laPrimary,
-                                ),
-                                const SizedBox(width: 10),
-                                _buildStatusRadioOption(
-                                  value: true,
-                                  label: 'منتهية (تسجيل النتيجة)',
-                                  icon: Icons.verified_rounded,
-                                  activeColor: AppColors.bluePrimary,
-                                ),
-                              ],
+                            RadioGroup<bool>(
+                              groupValue: _isCompleted,
+                              onChanged: (newVal) {
+                                if (newVal == null) return;
+                                setState(() {
+                                  _isCompleted = newVal;
+                                  if (!_isCompleted) {
+                                    _na7laScore = 0;
+                                    _blueScore = 0;
+                                  }
+                                });
+                              },
+                              child: Row(
+                                children: [
+                                  _buildStatusRadioOption(
+                                    value: false,
+                                    label: 'غير منتهية (0-0)',
+                                    icon: Icons.schedule_rounded,
+                                    activeColor: AppColors.na7laPrimary,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  _buildStatusRadioOption(
+                                    value: true,
+                                    label: 'منتهية (تسجيل النتيجة)',
+                                    icon: Icons.verified_rounded,
+                                    activeColor: AppColors.bluePrimary,
+                                  ),
+                                ],
+                              ),
                             ),
                             const SizedBox(height: 12),
                             Row(
