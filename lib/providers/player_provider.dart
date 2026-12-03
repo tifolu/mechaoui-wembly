@@ -34,9 +34,14 @@ class PlayerProvider extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   SortOption get currentSort => _currentSort;
 
-  /// Retourne la liste des joueurs avec leurs scores calculés dynamiquement depuis les matchs enregistrés
+  /// Retourne la liste des joueurs (dédoublonnée par nom, un seul document
+  /// conservé en cas de doublon dans Firestore) avec leurs scores calculés
+  /// dynamiquement depuis les matchs enregistrés
   List<Player> get allPlayers {
-    return _allPlayers.map((player) {
+    final seen = <String>{};
+    return _allPlayers
+        .where((player) => seen.add(player.name.toLowerCase()))
+        .map((player) {
       final nScore = _matchNa7laScores[player.name] ?? player.na7laScore;
       final bScore = _matchBlueScores[player.name] ?? player.blueScore;
       return player.copyWith(na7laScore: nScore, blueScore: bScore);

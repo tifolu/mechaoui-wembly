@@ -201,9 +201,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     value: _playerFilter,
                     underline: const SizedBox(),
                     items: const [
-                      DropdownMenuItem(value: 'all', child: Text('الكل', style: TextStyle(fontSize: 13))),
-                      DropdownMenuItem(value: 'na7la', child: Text('أفضلية النحلة', style: TextStyle(fontSize: 13))),
-                      DropdownMenuItem(value: 'blue', child: Text('أفضلية الذباب', style: TextStyle(fontSize: 13))),
+                      DropdownMenuItem(value: 'all', child: Text('الناس الكل', style: TextStyle(fontSize: 13))),
+                      DropdownMenuItem(value: 'na7la', child: Text('الي لعبو مع النحلة', style: TextStyle(fontSize: 13))),
+                      DropdownMenuItem(value: 'blue', child: Text('الي لعبو مع الذباب', style: TextStyle(fontSize: 13))),
                     ],
                     onChanged: (val) {
                       if (val != null) setState(() => _playerFilter = val);

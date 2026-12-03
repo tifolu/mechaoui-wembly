@@ -594,6 +594,17 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
   String? position = kPlayerPositions.contains(player?.position) ? player!.position : null;
   String? nameError;
 
+  // Ferme le dialog puis libère les contrôleurs une fois la transition terminée
+  void closeDialog(BuildContext ctx) {
+    final route = ModalRoute.of(ctx);
+    Navigator.pop(ctx);
+    route?.completed.then((_) {
+      nameCtrl.dispose();
+      na7laCtrl.dispose();
+      blueCtrl.dispose();
+    });
+  }
+
   return showDialog<void>(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -666,6 +677,9 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                     controller: nameCtrl,
                     autofocus: player == null,
                     textCapitalization: TextCapitalization.words,
+                    onChanged: (_) {
+                      if (nameError != null) setS(() => nameError = null);
+                    },
                     decoration: InputDecoration(
                       labelText: 'إسم الملاعبي',
                       prefixIcon: const Icon(Icons.person_outline, color: AppColors.bluePrimary),
@@ -795,7 +809,7 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                                 if (n > 0)
                                   Flexible(
                                     flex: n,
-                                    child: Container(color: AppColors.na7laDarkText),
+                                    child: Container(color: AppColors.na7laPrimary),
                                   ),
                                 if (b > 0)
                                   Flexible(
@@ -828,7 +842,7 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                 foregroundColor: Colors.grey.shade800,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: () => closeDialog(ctx),
               child: const Text(
                 'مش لازم',
                 style: TextStyle(fontWeight: FontWeight.bold),
@@ -846,6 +860,14 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                   setS(() => nameError = 'إسم الملاعبي ضروري');
                   return;
                 }
+                // Refuse un nom déjà pris par un autre joueur
+                final isDuplicate = provider.allPlayers.any((p) =>
+                p.name.toLowerCase() == name.toLowerCase() &&
+                    (player == null || p.id != player.id));
+                if (isDuplicate) {
+                  setS(() => nameError = 'هذا الإسم موجود مسبقا');
+                  return;
+                }
                 HapticFeedback.mediumImpact();
                 if (player == null) {
                   provider.addPlayer(name, position: position ?? '', na7la: n, blue: b);
@@ -853,7 +875,7 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                   provider.updatePlayer(player.id,
                       name: name, position: position ?? '', na7la: n, blue: b);
                 }
-                Navigator.pop(ctx);
+                closeDialog(ctx);
               },
               child: Text(
                 player == null ? 'زيدو للقائمة' : 'تأكيد',

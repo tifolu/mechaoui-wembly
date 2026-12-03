@@ -22,7 +22,7 @@ import 'presentation/screens/login_screen.dart';
 import 'presentation/widgets/app_bottom_bar.dart';
 import 'presentation/widgets/app_menu_button.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp(
@@ -31,6 +31,7 @@ void main() async {
 
   final firestoreService = FirestoreService();
   await firestoreService.initializeDefaultPlayersIfEmpty();
+  await firestoreService.removeDuplicatePlayers();
 
   runApp(
     MultiProvider(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
@@ -84,131 +85,347 @@ class _ResultsScreenState extends State<ResultsScreen> {
     final na7laPlayersCtrl = TextEditingController();
     final bluePlayersCtrl = TextEditingController();
 
+    // Ferme le dialog puis libère les contrôleurs une fois la transition terminée
+    void closeDialog(BuildContext ctx) {
+      final route = ModalRoute.of(ctx);
+      Navigator.pop(ctx);
+      route?.completed.then((_) {
+        scoreNa7laCtrl.dispose();
+        scoreBlueCtrl.dispose();
+        na7laPlayersCtrl.dispose();
+        bluePlayersCtrl.dispose();
+        notesCtrl.dispose();
+      });
+    }
+
+    InputDecoration teamInputDecoration({
+      required String label,
+      required Color accent,
+      required IconData icon,
+    }) {
+      return InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: accent, size: 20),
+        filled: true,
+        fillColor: accent.withValues(alpha: 0.04),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: accent, width: 1.8),
+        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        isDense: true,
+      );
+    }
+
     showDialog(
       context: context,
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text(
-            'تسجيل نتيجة وتشكيلة جديدة',
-            style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.navy),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          titlePadding: EdgeInsets.zero,
+          title: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.bluePrimary,
+                  AppColors.primaryHeader,
+                  AppColors.na7laPrimary,
+                ],
+                begin: Alignment.centerRight,
+                end: Alignment.centerLeft,
+              ),
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(22),
+                topRight: Radius.circular(22),
+              ),
+            ),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: scoreNa7laCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: 'أهداف Na7la',
-                          prefixIcon: const Icon(Icons.sports_soccer, color: AppColors.na7laPrimary),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          isDense: true,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: scoreBlueCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: 'أهداف Blue',
-                          prefixIcon: const Icon(Icons.sports_soccer, color: AppColors.bluePrimary),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          isDense: true,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: na7laPlayersCtrl,
-                  maxLines: 2,
-                  decoration: InputDecoration(
-                    labelText: 'تشكيلة Na7la (افصل بفاصلة)',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    isDense: true,
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(10),
                   ),
+                  child: const Icon(Icons.sports_soccer, color: Colors.white, size: 20),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: bluePlayersCtrl,
-                  maxLines: 2,
-                  decoration: InputDecoration(
-                    labelText: 'تشكيلة Blue (افصل بفاصلة)',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    isDense: true,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: notesCtrl,
-                  decoration: InputDecoration(
-                    labelText: 'ملاحظات إضافية',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    isDense: true,
-                  ),
+                const SizedBox(width: 10),
+                const Text(
+                  'تسجيل نتيجة وتشكيلة جديدة',
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                 ),
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء', style: TextStyle(color: Colors.grey)),
+          content: SizedBox(
+            width: 340,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 5),
+
+                  // Scoreboard sportif : Na7la VS Blue
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                          decoration: BoxDecoration(
+                            color: AppColors.na7laPrimary.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: AppColors.na7laPrimary.withValues(alpha: 0.35),
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.shield, size: 15, color: AppColors.na7laPrimary),
+                                  SizedBox(width: 5),
+                                  Text(
+                                    'Na7la',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.na7laPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: scoreNa7laCtrl,
+                                keyboardType: TextInputType.number,
+                                textAlign: TextAlign.center,
+                                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                style: const TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.na7laPrimary,
+                                ),
+                                decoration: const InputDecoration(
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          'VS',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.grey,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                          decoration: BoxDecoration(
+                            color: AppColors.bluePrimary.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: AppColors.bluePrimary.withValues(alpha: 0.35),
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.shield, size: 15, color: AppColors.bluePrimary),
+                                  SizedBox(width: 5),
+                                  Text(
+                                    'Blue',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.bluePrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: scoreBlueCtrl,
+                                keyboardType: TextInputType.number,
+                                textAlign: TextAlign.center,
+                                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                style: const TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.blueDarkText,
+                                ),
+                                decoration: const InputDecoration(
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Compositions des équipes
+                  TextField(
+                    controller: na7laPlayersCtrl,
+                    maxLines: 2,
+                    decoration: teamInputDecoration(
+                      label: 'تشكيلة Na7la (افصل بفاصلة)',
+                      accent: AppColors.na7laPrimary,
+                      icon: Icons.groups_rounded,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: bluePlayersCtrl,
+                    maxLines: 2,
+                    decoration: teamInputDecoration(
+                      label: 'تشكيلة Blue (افصل بفاصلة)',
+                      accent: AppColors.bluePrimary,
+                      icon: Icons.groups_rounded,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Notes
+                  TextField(
+                    controller: notesCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'ملاحظات إضافية',
+                      prefixIcon: const Icon(Icons.sticky_note_2_outlined,
+                          color: Colors.grey, size: 20),
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                            color: AppColors.primaryHeader, width: 1.8),
+                      ),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      isDense: true,
+                    ),
+                  ),
+                ],
+              ),
             ),
+          ),
+          actions: [
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.primaryHeader),
-              onPressed: () async {
-                final sNa7la = int.tryParse(scoreNa7laCtrl.text) ?? 0;
-                final sBlue = int.tryParse(scoreBlueCtrl.text) ?? 0;
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.grey.shade200,
+                foregroundColor: Colors.grey.shade800,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () => closeDialog(ctx),
+              child: const Text('إلغاء', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            // Bouton d'enregistrement aux couleurs du club (dégradé sportif)
+            Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    AppColors.na7laPrimary,
+                    AppColors.primaryHeader,
+                    AppColors.bluePrimary,
+                  ],
+                  begin: Alignment.centerRight,
+                  end: Alignment.centerLeft,
+                ),
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primaryHeader.withValues(alpha: 0.35),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  foregroundColor: Colors.white,
+                  shadowColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () async {
+                  final sNa7la = int.tryParse(scoreNa7laCtrl.text) ?? 0;
+                  final sBlue = int.tryParse(scoreBlueCtrl.text) ?? 0;
 
-                String winner = 'draw';
-                if (sNa7la > sBlue) {
-                  winner = 'na7la';
-                } else if (sBlue > sNa7la) {
-                  winner = 'blue';
-                }
+                  String winner = 'draw';
+                  if (sNa7la > sBlue) {
+                    winner = 'na7la';
+                  } else if (sBlue > sNa7la) {
+                    winner = 'blue';
+                  }
 
-                final na7laList = na7laPlayersCtrl.text
-                    .split(',')
-                    .map((e) => e.trim())
-                    .where((e) => e.isNotEmpty)
-                    .toList();
+                  final na7laList = na7laPlayersCtrl.text
+                      .split(',')
+                      .map((e) => e.trim())
+                      .where((e) => e.isNotEmpty)
+                      .toList();
 
-                final blueList = bluePlayersCtrl.text
-                    .split(',')
-                    .map((e) => e.trim())
-                    .where((e) => e.isNotEmpty)
-                    .toList();
+                  final blueList = bluePlayersCtrl.text
+                      .split(',')
+                      .map((e) => e.trim())
+                      .where((e) => e.isNotEmpty)
+                      .toList();
 
-                final now = DateTime.now();
-                final formattedTime =
-                    '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+                  final now = DateTime.now();
+                  final formattedTime =
+                      '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
-                await _matchesCollection.add({
-                  'title': 'مقابلة ودية',
-                  'time': formattedTime,
-                  'na7laScore': sNa7la,
-                  'blueScore': sBlue,
-                  'teamAWinner': winner,
-                  'na7laPlayers': na7laList,
-                  'bluePlayers': blueList,
-                  'notes': notesCtrl.text.trim(),
-                  'isCompleted': true,
-                  'createdAt': FieldValue.serverTimestamp(),
-                });
+                  try {
+                    await _matchesCollection.add({
+                      'title': 'مقابلة ودية',
+                      'time': formattedTime,
+                      'na7laScore': sNa7la,
+                      'blueScore': sBlue,
+                      'teamAWinner': winner,
+                      'na7laPlayers': na7laList,
+                      'bluePlayers': blueList,
+                      'notes': notesCtrl.text.trim(),
+                      'isCompleted': true,
+                      'createdAt': FieldValue.serverTimestamp(),
+                    });
+                  } catch (e) {
+                    if (ctx.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Erreur lors de l\'enregistrement : $e')),
+                      );
+                    }
+                    return;
+                  }
 
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: const Text('حفظ المباراة'),
+                  if (ctx.mounted) closeDialog(ctx);
+                },
+                icon: const Icon(Icons.save_rounded, color: Colors.white, size: 18),
+                label: const Text(
+                  'حفظ المباراة',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                ),
+              ),
             ),
           ],
         ),

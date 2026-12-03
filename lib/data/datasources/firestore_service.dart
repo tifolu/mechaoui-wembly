@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../models/player_model.dart';
 
 class FirestoreService {
@@ -17,7 +18,9 @@ class FirestoreService {
     "Tmim", "Wajdi / Wa7id", "Wissem", "Ya3koubi", "Yassin"
   ];
 
-  /// Étape 3 : Pré-charge la liste par défaut si la collection Firestore est vide
+  /// Étape 3 : Pré-charge la liste par défaut si la collection Firestore est vide.
+  /// IDs déterministes (dérivés du nom) : même exécutée deux fois
+  /// simultanément, l'initialisation ne peut plus créer de doublons.
   Future<void> initializeDefaultPlayersIfEmpty() async {
     final snapshot = await _db.collection(_collection).limit(1).get();
 
@@ -26,7 +29,10 @@ class FirestoreService {
       final WriteBatch batch = _db.batch();
 
       for (String playerName in defaultPlayerNames) {
-        final docRef = _db.collection(_collection).doc(); // ID auto-généré
+        // Firestore interdit '/' dans les IDs de documents
+        // (noms concernés : "Ahmed / A7med", "Aniss / Aniss2", "Wajdi / Wa7id")
+        final docId = playerName.replaceAll('/', '-').trim();
+        final docRef = _db.collection(_collection).doc(docId);
         batch.set(docRef, {
           'name': playerName,
           'position': '',
@@ -39,6 +45,30 @@ class FirestoreService {
       }
 
       await batch.commit();
+    }
+  }
+
+  /// Nettoyage unique : supprime les doublons existants (garde le premier
+  /// document rencontré pour chaque nom). À appeler une seule fois depuis
+  /// main() puis à retirer.
+  Future<void> removeDuplicatePlayers() async {
+    final snapshot = await _db.collection(_collection).get();
+    final seen = <String>{};
+    final WriteBatch batch = _db.batch();
+    var duplicates = 0;
+
+    for (final doc in snapshot.docs) {
+      final name =
+      (doc.data()['name'] as String? ?? '').trim().toLowerCase();
+      if (name.isEmpty || !seen.add(name)) {
+        batch.delete(doc.reference);
+        duplicates++;
+      }
+    }
+
+    if (duplicates > 0) {
+      await batch.commit();
+      debugPrint('removeDuplicatePlayers : $duplicates doublon(s) supprimé(s)');
     }
   }
 
