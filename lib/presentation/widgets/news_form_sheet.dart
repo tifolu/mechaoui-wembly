@@ -54,6 +54,12 @@ class _NewsFormSheetState extends State<_NewsFormSheet> {
     return u != null && (u.scheme == 'http' || u.scheme == 'https') && u.host.isNotEmpty;
   }
 
+  bool get _hasContent =>
+      _title.text.trim().isNotEmpty ||
+          _desc.text.trim().isNotEmpty ||
+          _image.text.trim().isNotEmpty ||
+          _pickedImageFile != null;
+
   @override
   void dispose() {
     _title.dispose();
@@ -84,6 +90,41 @@ class _NewsFormSheetState extends State<_NewsFormSheet> {
       debugPrint('Erreur lors de l\'upload de l\'image : $e');
       return existingUrl;
     }
+  }
+
+  Future<void> _cancel() async {
+    if (_hasContent) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: const Text('إلغاء الخبر ؟'),
+            content: const Text('سيتم مسح جميع البيانات المدخلة.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child:
+                const Text('رجوع', style: TextStyle(color: Colors.grey)),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.red.shade600,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('تأكيد الإلغاء'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    if (mounted) Navigator.pop(context);
   }
 
   Future<void> _save() async {
@@ -122,12 +163,45 @@ class _NewsFormSheetState extends State<_NewsFormSheet> {
     return InputDecoration(
       labelText: label,
       errorText: error,
-      prefixIcon: Icon(icon, color: AppColors.navyLight),
+      prefixIcon: Icon(icon, color: AppColors.bluePrimary, size: 20),
       filled: true,
-      fillColor: const Color(0xFFF1F5F9),
+      fillColor: const Color(0xFFF8FAFC),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(color: Colors.grey.shade200),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: Colors.grey.shade200),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.bluePrimary, width: 1.4),
+      ),
+    );
+  }
+
+  // Halo dot (point avec auréole) — même style que NewsCard
+  Widget _buildHaloDot(Color color) {
+    return Container(
+      width: 16,
+      height: 16,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white,
+        border: Border.all(color: color.withValues(alpha: 0.45), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.35),
+            blurRadius: 4,
+            spreadRadius: 0.5,
+          ),
+        ],
+      ),
+      child: Container(
+        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
       ),
     );
   }
@@ -157,39 +231,69 @@ class _NewsFormSheetState extends State<_NewsFormSheet> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            // Bandeau dégradé sportif (Na7la -> Blue)
+            Container(
+              height: 4,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(4),
+                gradient: const LinearGradient(
+                  colors: [AppColors.na7laPrimary, AppColors.bluePrimary],
+                ),
+              ),
+            ),
             const SizedBox(height: 16),
             Row(
               children: [
                 Container(
                   width: 48,
                   height: 48,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(
+                    gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [AppColors.navyLight, AppColors.navy],
+                      colors: [AppColors.na7laPrimary, AppColors.bluePrimary],
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.bluePrimary.withValues(alpha: 0.25),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
-                  child: const Icon(Icons.newspaper_rounded, color: AppColors.accentGold),
+                  child: const Icon(Icons.newspaper_rounded,
+                      color: Colors.white, size: 24),
                 ),
                 const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      editing ? 'تعديل الخبر' : 'خبر جديد',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.navy,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          _buildHaloDot(AppColors.na7laPrimary),
+                          const SizedBox(width: 6),
+                          Text(
+                            editing ? 'تعديل الخبر' : 'خبر جديد',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    Text(
-                      editing ? "Modifier l'actualité" : 'Nouvelle actualité',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        editing ? "Modifier l'actualité" : 'Nouvelle actualité',
+                        style: TextStyle(
+                            fontSize: 12, color: Colors.grey.shade600),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -217,20 +321,25 @@ class _NewsFormSheetState extends State<_NewsFormSheet> {
                     controller: _image,
                     keyboardType: TextInputType.url,
                     onChanged: (_) => setState(() {}),
-                    decoration: _decoration('رابط الصورة (https://...) أو اختر ملف', Icons.image_outlined),
+                    decoration: _decoration(
+                        'رابط الصورة (https://...) أو اختر ملف',
+                        Icons.image_outlined),
                   ),
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
                   style: IconButton.styleFrom(
-                    backgroundColor: AppColors.navy,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    backgroundColor: AppColors.bluePrimary,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
                     minimumSize: const Size(48, 48),
                   ),
-                  icon: const Icon(Icons.upload_file_rounded, color: AppColors.accentGold),
+                  icon: const Icon(Icons.upload_file_rounded,
+                      color: Colors.white),
                   tooltip: 'اختر ملف من الجهاز',
                   onPressed: () async {
-                    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+                    final XFile? image =
+                    await _picker.pickImage(source: ImageSource.gallery);
                     if (image != null) {
                       setState(() {
                         _pickedImageFile = image;
@@ -245,12 +354,16 @@ class _NewsFormSheetState extends State<_NewsFormSheet> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  const Icon(Icons.check_circle, size: 16, color: Colors.green),
+                  const Icon(Icons.check_circle,
+                      size: 16, color: Color(0xFF22C55E)),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'تم اختيار الملف: ${_pickedImageFile!.name}',
-                      style: const TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF166534),
+                          fontWeight: FontWeight.bold),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -259,29 +372,58 @@ class _NewsFormSheetState extends State<_NewsFormSheet> {
             ],
             if (_validUrl) ...[
               const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: SizedBox(
-                  height: 160,
-                  width: double.infinity,
-                  child: _pickedImageFile != null
-                      ? Image.file(File(_pickedImageFile!.path), fit: BoxFit.cover)
-                      : NewsImage(url: _image.text.trim()),
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: AppColors.bluePrimary.withValues(alpha: 0.18),
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.bluePrimary.withValues(alpha: 0.08),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(15),
+                  child: SizedBox(
+                    height: 150,
+                    width: double.infinity,
+                    child: _pickedImageFile != null
+                        ? Image.file(File(_pickedImageFile!.path),
+                        fit: BoxFit.cover)
+                        : NewsImage(url: _image.text.trim()),
+                  ),
                 ),
               ),
             ],
             const SizedBox(height: 20),
             Row(
               children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('إلغاء'),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.red.shade600,
+                    side: BorderSide(color: Colors.red.shade300),
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 14, horizontal: 16),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: _cancel,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  label: const Text(
+                    'إلغاء',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: GlossyButton(
-                    topColor: AppColors.navyLight,
-                    bottomColor: AppColors.navyDark,
+                    topColor: AppColors.bluePrimary,
+                    bottomColor: AppColors.bluePrimary.withValues(alpha: 0.75),
                     icon: _isUploading ? Icons.hourglass_top : Icons.publish_rounded,
                     label: _isUploading ? 'جاري التحميل...' : (editing ? 'حفظ التعديلات' : 'نشر الخبر'),
                     onPressed: _isUploading ? () {} : _save,

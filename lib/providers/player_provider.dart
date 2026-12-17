@@ -16,6 +16,55 @@ class PlayerProvider extends ChangeNotifier {
   StreamSubscription<List<Player>>? _playersSubscription;
   StreamSubscription<QuerySnapshot>? _matchesSubscription;
 
+  /// Correspondance alias -> nom canonique.
+  /// Clés en minuscules, valeurs = nom d'affichage officiel du joueur.
+  static const Map<String, String> _playerAliases = {
+    // Karim
+    'ya3koubi': 'Karim',
+    // Majdi
+    'ka3bi': 'Majdi',
+    // Sar7an
+    'messi': 'Sarhan',
+    'sar7an': 'Sarhan',
+    // Lotfi na7la
+    'rouge': 'Lotfi na7la',
+    // Ahmed
+    'a7med': 'Ahmed',
+    'bouhmid': 'Ahmed',
+    // Abderrahim
+    'abderrahim': 'Abderrahim',
+    'adberrahim': 'Abderrahim',
+    'rhouma': 'Abderrahim',
+    '3db rahim': 'Abderrahim',
+    // Anis 1
+    'anis 1': 'Anis',
+    // Anis 2
+
+    'anis yassin': 'Anis 2',
+    'aniss / aniss2': 'Anis 2',
+    // Houssem
+    'ghoul': 'Houssem',
+    // 3omar
+    '3omar': 'Omar',
+    // Tawfik
+    'meddeb': 'Tawfik',
+    // Rabii
+    'rabi3': 'Rabii',
+    'tmim':'Temim',
+    'mon3em': 'Monem',
+    'ryadh':'Riadh',
+    'sla7':'Slah',
+    '3assoul':'Assoul',
+    'na3im':'Naim',
+    'fawzi':'Faouzi'
+  };
+
+  /// Retourne le nom canonique d'un joueur (alias résolu, sinon le nom brut).
+  String canonicalName(String raw) {
+    final key = raw.trim().toLowerCase();
+    return _playerAliases[key] ?? raw.trim();
+  }
+
   List<Player> _allPlayers = [];
   Map<String, int> _matchNa7laScores = {};
   Map<String, int> _matchBlueScores = {};
@@ -34,18 +83,30 @@ class PlayerProvider extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   SortOption get currentSort => _currentSort;
 
-  /// Retourne la liste des joueurs (dédoublonnée par nom, un seul document
-  /// conservé en cas de doublon dans Firestore) avec leurs scores calculés
-  /// dynamiquement depuis les matchs enregistrés
+  /// Liste dédoublonnée par identité canonique : les documents porteurs
+  /// d'un alias sont fusionnés dans le joueur canonique (premier document
+  /// conservé, renommé au nom canonique), avec les scores calculés
+  /// dynamiquement depuis les matchs enregistrés.
   List<Player> get allPlayers {
     final seen = <String>{};
-    return _allPlayers
-        .where((player) => seen.add(player.name.toLowerCase()))
-        .map((player) {
-      final nScore = _matchNa7laScores[player.name] ?? player.na7laScore;
-      final bScore = _matchBlueScores[player.name] ?? player.blueScore;
-      return player.copyWith(na7laScore: nScore, blueScore: bScore);
-    }).toList();
+    final result = <Player>[];
+
+    for (final player in _allPlayers) {
+      final canonical = canonicalName(player.name);
+      final key = canonical.toLowerCase();
+      if (!seen.add(key)) continue;
+
+      final named = canonical == player.name
+          ? player
+          : player.copyWith(name: canonical);
+
+      final nScore = _matchNa7laScores[canonical] ?? named.na7laScore;
+      final bScore = _matchBlueScores[canonical] ?? named.blueScore;
+
+      result.add(named.copyWith(na7laScore: nScore, blueScore: bScore));
+    }
+
+    return result;
   }
 
   /// Retourne la liste filtrée et triée prête pour l'affichage UI
@@ -90,7 +151,9 @@ class PlayerProvider extends ChangeNotifier {
     );
   }
 
-  /// Écoute en temps réel les matchs pour calculer automatiquement les scores des joueurs
+  /// Écoute en temps réel les matchs pour calculer automatiquement les scores
+  /// des joueurs. Les noms des compositions sont résolus via les alias afin
+  /// qu'un même joueur soit compté sous son nom canonique.
   void _listenToMatches() {
     _matchesSubscription = FirebaseFirestore.instance.collection('matches').snapshots().listen(
           (snapshot) {
@@ -103,10 +166,12 @@ class PlayerProvider extends ChangeNotifier {
           final blueList = List<String>.from(data['bluePlayers'] ?? []);
 
           for (var name in na7laList) {
-            tempNa7la[name] = (tempNa7la[name] ?? 0) + 1;
+            final canonical = canonicalName(name);
+            tempNa7la[canonical] = (tempNa7la[canonical] ?? 0) + 1;
           }
           for (var name in blueList) {
-            tempBlue[name] = (tempBlue[name] ?? 0) + 1;
+            final canonical = canonicalName(name);
+            tempBlue[canonical] = (tempBlue[canonical] ?? 0) + 1;
           }
         }
 

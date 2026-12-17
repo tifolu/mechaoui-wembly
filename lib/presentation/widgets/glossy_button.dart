@@ -85,7 +85,7 @@ class GlossyButton extends StatelessWidget {
                   splashColor: Colors.white24,
                   child: Padding(
                     padding:
-                    const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [

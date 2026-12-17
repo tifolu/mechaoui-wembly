@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/navigation/app_navigation.dart';
+import '../../core/services/update_checker.dart';
 
 import 'about_app_sheet.dart';
 import 'app_logo.dart';
@@ -44,6 +45,8 @@ class AppMenuButton extends StatelessWidget {
             authProvider.signOut();
           } else if (value == 'about') {
             showAboutAppSheet(context);
+          } else if (value == 'update') {
+            checkForUpdate(context);
           } else if (value is int) {
             AppNavigation.tabIndex.value = value;
           }
@@ -89,11 +92,46 @@ class AppMenuButton extends StatelessWidget {
               ),
             ),
 
-          // Séparateur avant « À propos » et la déconnexion
+          // Séparateur avant « À propos », la mise à jour et la déconnexion
           const PopupMenuItem<dynamic>(
             enabled: false,
             height: 12,
             child: Divider(color: Colors.white24, height: 1),
+          ),
+
+          // Vérifier les mises à jour sur GitHub
+          PopupMenuItem<dynamic>(
+            value: 'update',
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Row(
+                children: [
+                  SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Icon(Icons.system_update_rounded,
+                        size: 20, color: AppColors.accentGold),
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'فركسلي على نسخة جديدة',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.chevron_left_rounded, size: 20, color: Colors.white54),
+                ],
+              ),
+            ),
           ),
 
           // À propos de l'application

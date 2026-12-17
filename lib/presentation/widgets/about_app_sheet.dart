@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
 import '../../core/constants/app_colors.dart';
 
 /// Ouvre la fiche « À propos de l'application » en bas d'écran.
@@ -14,10 +16,37 @@ void showAboutAppSheet(BuildContext context) {
   );
 }
 
-class _AboutAppSheet extends StatelessWidget {
+class _AboutAppSheet extends StatefulWidget {
   const _AboutAppSheet();
 
-  static const String appVersion = '1.0.0+1';
+  @override
+  State<_AboutAppSheet> createState() => _AboutAppSheetState();
+}
+
+class _AboutAppSheetState extends State<_AboutAppSheet> {
+  /// Version lue dynamiquement depuis le package (pubspec.yaml)
+  String _version = '...';
+  String _buildNumber = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVersion();
+  }
+
+  Future<void> _loadVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted) {
+        setState(() {
+          _version = info.version;        // ex : '1.0.1'
+          _buildNumber = info.buildNumber; // ex : '2'
+        });
+      }
+    } catch (_) {
+      // En cas d'échec, on laisse '...' (ne doit jamais arriver en pratique)
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -149,7 +178,7 @@ class _AboutAppSheet extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
 
-                // Version de l'application
+                // Version de l'application (lue dynamiquement depuis le package)
                 Center(
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -160,9 +189,11 @@ class _AboutAppSheet extends StatelessWidget {
                         color: AppColors.bluePrimary.withValues(alpha: 0.2),
                       ),
                     ),
-                    child: const Text(
-                      'الإصدار : $appVersion',
-                      style: TextStyle(
+                    child: Text(
+                      _buildNumber.isEmpty
+                          ? 'الإصدار : v$_version'
+                          : 'الإصدار : v$_version ($_buildNumber)',
+                      style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold,
                         color: AppColors.blueDarkText,

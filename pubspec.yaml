@@ -2,7 +2,7 @@ name: "mechaoui_foot"
 description: "Mechaoui Wembly - Na7la & Blue Teams"
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.0.3+1
 
 environment:
   sdk: ^3.13.0
@@ -26,6 +26,10 @@ dependencies:
   gal: ^3.0.0
   firebase_storage: ^12.4.10
   image_picker: ^1.2.4
+  # Vérification des mises à jour sur GitHub Releases
+  http: ^1.2.0
+  package_info_plus: ^10.2.2
+  url_launcher: ^6.3.0
   # Retirés : firebase_storage et image_picker (l'image des actualités est
   # maintenant le fichier local assets/images/mechaoui-news.jpeg).
 

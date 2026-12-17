@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/match_model.dart';
 
-/// Affiche 420x720 : terrain vertical, Na7la en haut, Blue en bas (9 vs 9).
+/// Affiche 420x720 : terrain vertical, Na7la en haut, Blue en bas.
 /// Le 1er joueur de chaque liste est placé comme gardien.
+/// La formation s'adapte automatiquement au nombre de joueurs (7 / 9 / 11).
 class MatchPosterWidget extends StatelessWidget {
   final MatchModel match;
 
@@ -12,13 +13,35 @@ class MatchPosterWidget extends StatelessWidget {
   static const double _slotW = 84; // largeur réservée à chaque joueur
   static const double _markerH = 50;
 
-  // Formation 1-3-3-2 dans UNE moitié (x: 0..1, y: 0 = but, 1 = ligne médiane)
-  static const List<Offset> _formation = [
+  // Formation 1-3-3-2 (9 joueurs) dans UNE moitié (y: 0 = but, 1 = médiane)
+  static const List<Offset> _formation9 = [
     Offset(0.5, 0.10), // gardien
     Offset(0.2, 0.32), Offset(0.5, 0.32), Offset(0.8, 0.32), // défense
     Offset(0.2, 0.56), Offset(0.5, 0.56), Offset(0.8, 0.56), // milieu
     Offset(0.33, 0.82), Offset(0.67, 0.82), // attaque
   ];
+
+  // Formation 1-2-3-1 (7 joueurs)
+  static const List<Offset> _formation7 = [
+    Offset(0.5, 0.12), // gardien
+    Offset(0.25, 0.38), Offset(0.75, 0.38), // défense
+    Offset(0.25, 0.62), Offset(0.5, 0.62), Offset(0.75, 0.62), // milieu
+    Offset(0.5, 0.85), // attaque
+  ];
+
+  // Formation 1-4-4-2 (11 joueurs)
+  static const List<Offset> _formation11 = [
+    Offset(0.5, 0.10), // gardien
+    Offset(0.15, 0.30), Offset(0.38, 0.32), Offset(0.62, 0.32), Offset(0.85, 0.30),
+    Offset(0.2, 0.55), Offset(0.4, 0.58), Offset(0.6, 0.58), Offset(0.8, 0.55),
+    Offset(0.35, 0.80), Offset(0.65, 0.80),
+  ];
+
+  static List<Offset> _formationFor(int count) {
+    if (count >= 10) return _formation11;
+    if (count <= 8) return _formation7;
+    return _formation9;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +107,6 @@ class MatchPosterWidget extends StatelessWidget {
                       ),
                     ],
                   ),
-                 // Center(child: _buildScoreBadge()), // supprimer le score du centre du stade
                 ],
               ),
             ),
@@ -104,27 +126,7 @@ class MatchPosterWidget extends StatelessWidget {
       ),
     );
   }
-/* widget du score 0-0 */
- /* Widget _buildScoreBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.75),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.amber, width: 1.5),
-      ),
-      child: Text(
-        '${match.na7laScore}  -  ${match.blueScore}',
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 24,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 3,
-        ),
-      ),
-    );
-  }
-*/
+
   /// Une moitié de terrain : Na7la en haut (but en haut), Blue en bas (miroir).
   Widget _buildHalf(
       List<String> players, {
@@ -136,6 +138,7 @@ class MatchPosterWidget extends StatelessWidget {
     return LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth;
       final h = c.maxHeight;
+      final formation = _formationFor(players.length);
 
       final chip = Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
@@ -168,10 +171,10 @@ class MatchPosterWidget extends StatelessWidget {
                     fontStyle: FontStyle.italic),
               ),
             ),
-          for (var i = 0; i < players.length && i < _formation.length; i++)
+          for (var i = 0; i < players.length && i < formation.length; i++)
             Positioned(
-              left: _formation[i].dx * w - _slotW / 2,
-              top: (isTop ? _formation[i].dy : 1 - _formation[i].dy) * h -
+              left: formation[i].dx * w - _slotW / 2,
+              top: (isTop ? formation[i].dy : 1 - formation[i].dy) * h -
                   _markerH / 2,
               width: _slotW,
               child: _buildPlayerMarker(i + 1, players[i], teamColor, textColor),

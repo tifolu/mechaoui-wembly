@@ -444,40 +444,32 @@ class _PlayerTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                // Bouton Modifier (Réservé aux Admin)
-                IconButton(
-                  icon: Icon(
-                    Icons.edit_outlined,
-                    size: 20,
-                    color: isAdmin ? AppColors.bluePrimary : Colors.grey.shade300,
+                // Boutons Modifier et Supprimer : visibles uniquement pour les admins
+                if (isAdmin) ...[
+                  // Bouton Modifier (Réservé aux Admin)
+                  IconButton(
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                      size: 20,
+                      color: AppColors.bluePrimary,
+                    ),
+                    tooltip: 'تغيير المعطيات',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => showPlayerForm(context, player: player),
                   ),
-                  tooltip: 'تغيير المعطيات',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: isAdmin
-                      ? () => showPlayerForm(context, player: player)
-                      : () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('غير مسموح: هذه العملية خاصة بالمسؤولين فقط')),
-                    );
-                  },
-                ),
-                // Bouton Supprimer (Réservé aux Admin)
-                IconButton(
-                  icon: Icon(
-                    Icons.delete_outline,
-                    size: 20,
-                    color: isAdmin ? Colors.redAccent : Colors.red.shade100,
+                  // Bouton Supprimer (Réservé aux Admin)
+                  IconButton(
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: Colors.redAccent,
+                    ),
+                    tooltip: 'خرجوه م الجمعية',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () =>
+                        PlayerDialogs.showDeleteConfirmDialog(context, player),
                   ),
-                  tooltip: 'خرجوه م الجمعية',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: isAdmin
-                      ? () => PlayerDialogs.showDeleteConfirmDialog(context, player)
-                      : () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('غير مسموح: هذه العملية خاصة بالمسؤولين فقط')),
-                    );
-                  },
-                ),
+                ],
               ],
             ),
             const SizedBox(height: 12),
@@ -860,9 +852,11 @@ Future<void> showPlayerForm(BuildContext context, {Player? player}) {
                   setS(() => nameError = 'إسم الملاعبي ضروري');
                   return;
                 }
-                // Refuse un nom déjà pris par un autre joueur
+                // Refuse un nom dont l'identité canonique existe déjà (alias inclus :
+                // créer « Messi » est refusé si « Sar7an » existe déjà)
                 final isDuplicate = provider.allPlayers.any((p) =>
-                p.name.toLowerCase() == name.toLowerCase() &&
+                provider.canonicalName(p.name).toLowerCase() ==
+                    provider.canonicalName(name).toLowerCase() &&
                     (player == null || p.id != player.id));
                 if (isDuplicate) {
                   setS(() => nameError = 'هذا الإسم موجود مسبقا');

@@ -4,11 +4,12 @@ import '../../core/constants/app_colors.dart';
 import '../../data/models/match_model.dart';
 import '../../providers/match_provider.dart';
 import '../../providers/player_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../widgets/app_menu_button.dart';
 import '../widgets/player_detail_sheet.dart';
-import '../widgets/player_dialogs.dart';
 import '../widgets/team_detail_sheet.dart';
 import '../widgets/teams_comparison_table.dart';
+import 'players_management_screen.dart' show showPlayerForm;
 
 enum _SideResult { win, loss, draw }
 
@@ -25,7 +26,7 @@ class _PlayerStats {
 class _StatsAccumulator {
   final Map<String, _PlayerStats> statsByName = {};
 
-  void addMatch(MatchModel match) {
+  void addMatch(MatchModel match, String Function(String) canonicalize) {
     _SideResult na7laResult;
     _SideResult blueResult;
     if (match.na7laScore > match.blueScore) {
@@ -40,12 +41,14 @@ class _StatsAccumulator {
     }
 
     for (var name in match.na7laPlayers) {
-      final stats = statsByName.putIfAbsent(name, () => _PlayerStats());
+      final stats =
+      statsByName.putIfAbsent(canonicalize(name), () => _PlayerStats());
       stats.na7laMatches++;
       _applyResult(stats, na7laResult);
     }
     for (var name in match.bluePlayers) {
-      final stats = statsByName.putIfAbsent(name, () => _PlayerStats());
+      final stats =
+      statsByName.putIfAbsent(canonicalize(name), () => _PlayerStats());
       stats.blueMatches++;
       _applyResult(stats, blueResult);
     }
@@ -71,20 +74,42 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const Color _gold = Color(0xFFF59E0B);
+  static const Color _goldDark = Color(0xFFB45309);
+
   String _playerFilter = 'all'; // 'all', 'na7la', 'blue'
+
+  BoxDecoration get _cardDecoration => BoxDecoration(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(18),
+    border: Border.all(
+      color: AppColors.bluePrimary.withValues(alpha: 0.18),
+      width: 1.2,
+    ),
+    boxShadow: [
+      BoxShadow(
+        color: AppColors.navy.withValues(alpha: 0.10),
+        blurRadius: 12,
+        offset: const Offset(0, 5),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<PlayerProvider>();
     final matches = context.watch<MatchProvider>();
+    final auth = context.watch<AuthProvider>();
+    final isAdmin = auth.isAdmin;
 
     // Uniquement les matchs complétés, cohérent avec le tableau des équipes
     final completedMatches = matches.completedMatches;
 
-    // Calculer dynamiquement les statistiques de chaque joueur à partir des matchs
+    // Calculer dynamiquement les statistiques de chaque joueur à partir des
+    // matchs, en résolvant les alias vers le nom canonique
     final acc = _StatsAccumulator();
     for (var match in completedMatches) {
-      acc.addMatch(match);
+      acc.addMatch(match, provider.canonicalName);
     }
 
     // Mettre à jour chaque joueur avec les statistiques réellement calculées
@@ -99,6 +124,9 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }).toList();
 
+    // La recherche est réellement appliquée à la liste
+    final String searchQuery = provider.searchQuery.toLowerCase();
+
     final displayedPlayers = players.where((player) {
       final int na7laCount = player.na7laScore;
       final int blueCount = player.blueScore;
@@ -106,12 +134,15 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_playerFilter == 'na7la') return na7laCount > blueCount;
       if (_playerFilter == 'blue') return blueCount > na7laCount;
       return true;
+    }).where((player) {
+      return player.name.toLowerCase().contains(searchQuery);
     }).toList();
 
+    // Tri : nombre de matchs joués décroissant (départage : victoires)
     displayedPlayers.sort((a, b) {
-      final compare = b.won.compareTo(a.won);
+      final compare = b.totalMatches.compareTo(a.totalMatches);
       if (compare != 0) return compare;
-      return b.totalMatches.compareTo(a.totalMatches);
+      return b.won.compareTo(a.won);
     });
 
     return Directionality(
@@ -148,15 +179,16 @@ class _HomeScreenState extends State<HomeScreen> {
               // ==========================================
               // 1. TABLEAU COMPARATIF DES 2 ÉQUIPES (pleine largeur, données Firebase)
               // ==========================================
-              const Text(
-                'مباريات النحلة و الذباب في أرقام ...',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.navy),
-              ),
+              const _SectionHeader(title: 'مباريات النحلة و الذباب في أرقام ...'),
               const SizedBox(height: 10),
               if (matches.isLoading)
-                const SizedBox(
+                Container(
                   height: 120,
-                  child: Center(child: CircularProgressIndicator()),
+                  decoration: _cardDecoration,
+                  child: const Center(
+                    child: CircularProgressIndicator(
+                        color: AppColors.bluePrimary),
+                  ),
                 )
               else
                 TeamsComparisonTable(
@@ -179,9 +211,19 @@ class _HomeScreenState extends State<HomeScreen> {
               if (!matches.isLoading && matches.completedMatches.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    'لا توجد مباريات مسجلة بعد : احفظ مباراة من صفحة التشكيلة.',
-                    style: TextStyle(fontSize: 12, color: Colors.orange.shade800),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline_rounded,
+                          size: 14, color: Colors.orange.shade800),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'لا توجد مباريات مسجلة بعد : احفظ مباراة من صفحة التشكيلة.',
+                          style: TextStyle(
+                              fontSize: 12, color: Colors.orange.shade800),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
 
@@ -193,68 +235,124 @@ class _HomeScreenState extends State<HomeScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'إحصائيات اللاعبين ',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.navy),
-                  ),
-                  DropdownButton<String>(
-                    value: _playerFilter,
-                    underline: const SizedBox(),
-                    items: const [
-                      DropdownMenuItem(value: 'all', child: Text('الناس الكل', style: TextStyle(fontSize: 13))),
-                      DropdownMenuItem(value: 'na7la', child: Text('الي لعبو مع النحلة', style: TextStyle(fontSize: 13))),
-                      DropdownMenuItem(value: 'blue', child: Text('الي لعبو مع الذباب', style: TextStyle(fontSize: 13))),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) setState(() => _playerFilter = val);
-                    },
+                  const _SectionHeader(title: 'إحصائيات اللاعبين'),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppColors.bluePrimary.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: DropdownButton<String>(
+                      value: _playerFilter,
+                      underline: const SizedBox(),
+                      icon: const Icon(Icons.expand_more_rounded,
+                          size: 18, color: AppColors.bluePrimary),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'all',
+                          child: Text('الناس الكل',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.navy)),
+                        ),
+                        DropdownMenuItem(
+                          value: 'na7la',
+                          child: Text('الي لعبو مع النحلة',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.navy)),
+                        ),
+                        DropdownMenuItem(
+                          value: 'blue',
+                          child: Text('الي لعبو مع الذباب',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.navy)),
+                        ),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) setState(() => _playerFilter = val);
+                      },
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
 
+              // Recherche stylée aux couleurs du club
               TextField(
                 onChanged: (val) => provider.setSearchQuery(val),
                 decoration: InputDecoration(
                   hintText: 'وينو الملاعبي ...',
-                  prefixIcon: const Icon(Icons.search),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+                  hintStyle: TextStyle(color: Colors.grey.shade500),
+                  prefixIcon:
+                  const Icon(Icons.search_rounded, color: AppColors.bluePrimary),
                   filled: true,
                   fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  contentPadding: const EdgeInsets.symmetric(
+                      vertical: 0, horizontal: 12),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                        color: AppColors.bluePrimary, width: 1.6),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                        color: AppColors.bluePrimary.withValues(alpha: 0.2)),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
 
               provider.isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : displayedPlayers.isEmpty
                   ? const Center(
+                child: CircularProgressIndicator(
+                    color: AppColors.bluePrimary),
+              )
+                  : displayedPlayers.isEmpty
+                  ? Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('لا توجد نتائج مطابقة.', style: TextStyle(color: Colors.grey)),
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.sports_soccer_rounded,
+                          size: 44, color: Colors.grey.shade300),
+                      const SizedBox(height: 8),
+                      Text(
+                        'لا توجد نتائج مطابقة.',
+                        style:
+                        TextStyle(color: Colors.grey.shade600),
+                      ),
+                    ],
+                  ),
                 ),
               )
                   : Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.navy.withValues(alpha: 0.12),
-                      blurRadius: 12,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
+                decoration: _cardDecoration,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                   child: Material(
                     color: Colors.white,
                     child: ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: displayedPlayers.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      separatorBuilder: (_, _) => Divider(
+                        height: 1,
+                        indent: 16,
+                        endIndent: 16,
+                        color:
+                        AppColors.bluePrimary.withValues(alpha: 0.08),
+                      ),
                       itemBuilder: (context, index) {
                         final player = displayedPlayers[index];
                         final int na7laCount = player.na7laScore;
@@ -263,25 +361,28 @@ class _HomeScreenState extends State<HomeScreen> {
                         // Étoile aux couleurs de l'équipe la plus jouée
                         Icon starIcon;
                         if (na7laCount > blueCount) {
-                          starIcon = const Icon(Icons.star, color: AppColors.na7laPrimary, size: 20);
+                          starIcon = const Icon(Icons.star_rounded,
+                              color: AppColors.na7laPrimary, size: 20);
                         } else if (na7laCount < blueCount) {
-                          starIcon = const Icon(Icons.star, color: AppColors.bluePrimary, size: 20);
+                          starIcon = const Icon(Icons.star_rounded,
+                              color: AppColors.bluePrimary, size: 20);
                         } else {
-                          starIcon = const Icon(Icons.star_border, color: Colors.grey, size: 20);
+                          starIcon = Icon(Icons.star_border_rounded,
+                              color: Colors.grey.shade400, size: 20);
                         }
 
                         return ListTile(
-                          onTap: () => showPlayerDetailSheet(context, player),
-                          leading: CircleAvatar(
-                            backgroundColor: AppColors.navyLight.withValues(alpha: 0.2),
-                            child: Text(
-                              '${index + 1}',
-                              style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.navy),
-                            ),
-                          ),
+                          onTap: () =>
+                              showPlayerDetailSheet(context, player),
                           title: Text(
                             player.name,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: AppColors.navyDark,
+                            ),
                           ),
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,30 +390,44 @@ class _HomeScreenState extends State<HomeScreen> {
                               const SizedBox(height: 3),
                               Text(
                                 'المجموع: ${player.totalMatches} مباراة',
-                                style: TextStyle(fontSize: 12, color: Colors.grey),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey.shade600),
                               ),
-                              const SizedBox(height: 4),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
+                              const SizedBox(height: 5),
+                              // Wrap : les badges passent à la ligne si l'écran est étroit (plus d'overflow)
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
                                 children: [
                                   _StatBadge(
+                                    icon: Icons.emoji_events_rounded,
                                     label: 'انتصار: ${player.won}',
-                                    background: Colors.green.withValues(alpha: 0.10),
-                                    color: Colors.green.shade800,
+                                    background: const Color(0xFF22C55E)
+                                        .withValues(alpha: 0.10),
+                                    color: const Color(0xFF166534),
                                   ),
-                                  const SizedBox(width: 6),
                                   _StatBadge(
+                                    icon: Icons.close_rounded,
                                     label: 'هزيمة: ${player.lost}',
-                                    background: Colors.red.withValues(alpha: 0.10),
-                                    color: Colors.red.shade700,
+                                    background: const Color(0xFFEF4444)
+                                        .withValues(alpha: 0.10),
+                                    color: const Color(0xFF991B1B),
                                   ),
-                                  const SizedBox(width: 6),
                                   _StatBadge(
+                                    icon: Icons.handshake_rounded,
                                     label: 'تعادل: ${player.draws}',
-                                    background: Colors.orange.withValues(alpha: 0.10),
-                                    color: Colors.orange.shade800,
+                                    background: _gold
+                                        .withValues(alpha: 0.12),
+                                    color: _goldDark,
                                   ),
                                 ],
+                              ),
+                              const SizedBox(height: 7),
+                              // Mini jauge de répartition Na7la / Blue
+                              _TeamUsageBar(
+                                na7laCount: na7laCount,
+                                blueCount: blueCount,
                               ),
                             ],
                           ),
@@ -320,20 +435,59 @@ class _HomeScreenState extends State<HomeScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisAlignment:
+                                MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  Text(
-                                    'Na7la: $na7laCount',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.na7laDarkText),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color:
+                                          AppColors.na7laPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '$na7laCount',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w900,
+                                          color: AppColors.na7laDarkText,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  Text(
-                                    'Blue: $blueCount',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.blueDarkText),
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: AppColors.bluePrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '$blueCount',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w900,
+                                          color: AppColors.blueDarkText,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 10),
                               starIcon,
                             ],
                           ),
@@ -347,12 +501,96 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => PlayerDialogs.showAddPlayerDialog(context),
+        // Le bouton « لاعب جديد » n'est affiché qu'aux administrateurs
+        floatingActionButton: isAdmin
+            ? FloatingActionButton.extended(
+          onPressed: () => showPlayerForm(context),
           backgroundColor: AppColors.na7laPrimary,
           foregroundColor: Colors.white,
           icon: const Icon(Icons.person_add, color: Colors.white),
-          label: const Text('لاعب جديد', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          label: const Text('لاعب جديد',
+              style: TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.bold)),
+        )
+            : null,
+      ),
+    );
+  }
+}
+
+/// Titre de section avec la barre dégradée aux couleurs des deux équipes
+class _SectionHeader extends StatelessWidget {
+  final String title;
+
+  const _SectionHeader({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 18,
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.all(Radius.circular(4)),
+            gradient: LinearGradient(
+              colors: [AppColors.na7laPrimary, AppColors.bluePrimary],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: AppColors.navy,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Mini jauge de répartition des matchs Na7la / Blue d'un joueur
+class _TeamUsageBar extends StatelessWidget {
+  final int na7laCount;
+  final int blueCount;
+
+  const _TeamUsageBar({required this.na7laCount, required this.blueCount});
+
+  @override
+  Widget build(BuildContext context) {
+    final int total = na7laCount + blueCount;
+
+    return Container(
+      width: 190,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: AppColors.navy.withValues(alpha: 0.10),
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(5),
+        child: SizedBox(
+          height: 7,
+          child: total == 0
+              ? Container(color: Colors.grey.shade200)
+              : Row(
+            children: [
+              if (na7laCount > 0)
+                Flexible(
+                  flex: na7laCount,
+                  child: Container(color: AppColors.na7laPrimary),
+                ),
+              if (blueCount > 0)
+                Flexible(
+                  flex: blueCount,
+                  child: Container(color: AppColors.bluePrimary),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -360,11 +598,13 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _StatBadge extends StatelessWidget {
+  final IconData icon;
   final String label;
   final Color background;
   final Color color;
 
   const _StatBadge({
+    required this.icon,
     required this.label,
     required this.background,
     required this.color,
@@ -373,14 +613,23 @@ class _StatBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.20)),
       ),
-      child: Text(
-        label,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: color),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.bold, color: color),
+          ),
+        ],
       ),
     );
   }

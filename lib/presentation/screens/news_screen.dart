@@ -18,7 +18,7 @@ class CommentItem {
   };
 
   factory CommentItem.fromMap(Map<String, dynamic> map) => CommentItem(
-    author: map['author'] ?? 'مشجع',
+    author: map['author'] ?? '',
     text: map['text'] ?? '',
     time: map['time'] ?? 'الآن',
   );
@@ -29,6 +29,7 @@ class NewsItem {
   final String title;
   final String description;
   final String date;
+  final String author;
   final String imageUrl;
   final List<CommentItem> comments;
 
@@ -37,10 +38,12 @@ class NewsItem {
     required this.title,
     required this.description,
     required this.date,
+    required this.author,
     required this.imageUrl,
     required this.comments,
   });
 
+  /// Format complet : date + heure (jj/mm/aaaa - hh:mm)
   static String formatDateTime(DateTime dt) {
     final day = dt.day.toString().padLeft(2, '0');
     final month = dt.month.toString().padLeft(2, '0');
@@ -60,20 +63,23 @@ class NewsItem {
 
     final rawImage = (data['imageUrl'] as String?)?.trim() ?? '';
     final rawDate = (data['date'] as String?)?.trim() ?? '';
+    final rawAuthor = (data['author'] as String?)?.trim() ?? '';
     final createdAt = (data['createdAt'] as Timestamp?)?.toDate();
 
+    // Date complète (date + heure) : champ 'date' sinon reconstruite depuis createdAt
     final resolvedDate = rawDate.isNotEmpty
         ? rawDate
-        : (createdAt != null ? formatDateTime(createdAt) : formatDateTime(DateTime.now()));
+        : (createdAt != null ? formatDateTime(createdAt) : '');
 
     return NewsItem(
       id: doc.id,
       title: data['title'] ?? '',
       description: data['description'] ?? '',
       date: resolvedDate,
+      author: rawAuthor,
       imageUrl: rawImage.startsWith('assets/')
           ? rawImage
-          : 'assets/images/mechaoui-news.jpeg',
+          : 'assets/images/mechaoui-news.jpg',
       comments: parsedComments,
     );
   }
@@ -87,8 +93,10 @@ class NewsScreen extends StatefulWidget {
 }
 
 class _NewsScreenState extends State<NewsScreen> {
-  static const String _defaultNewsAsset = 'assets/images/mechaoui-news.jpeg';
-  static const double _newsImageHeight = 132.0;
+  static const String _defaultNewsAsset = 'assets/images/mechaoui-news.jpg';
+  static const Color _gold = Color(0xFFF59E0B);
+  static const Color _goldDark = Color(0xFFB45309);
+  static const Color _navy = Color(0xFF0F172A);
 
   /// Collection Firestore (null si Firebase n'est pas initialisé, ex. : tests de widgets)
   late final CollectionReference? _news = _tryGetNewsCollection();
@@ -117,43 +125,179 @@ class _NewsScreenState extends State<NewsScreen> {
     }
   }
 
-  /// Priorité au displayName, sinon la partie de l'email avant @,
-  /// sinon le nom générique.
+  /// Nom affiché : 1) nom du compte Google s'il existe,
+  /// 2) sinon la partie de l'email avant le @.
   String _resolveAuthorName(User? user) {
     final displayName = user?.displayName?.trim() ?? '';
     if (displayName.isNotEmpty) return displayName;
     final email = user?.email ?? '';
     if (email.contains('@')) return email.split('@').first;
-    return 'مشجع';
+    return email.isNotEmpty ? email : '';
   }
 
-  Widget _buildNewsImage(String imageSource, {double height = _newsImageHeight}) {
+  // ------------------------------------------------------------------
+  // Vignette image compacte (style icône)
+  // ------------------------------------------------------------------
+  Widget _buildNewsThumbnail(String imageSource) {
     final effectiveSource =
     imageSource.trim().startsWith('assets/') ? imageSource.trim() : _defaultNewsAsset;
 
-    return Image.asset(
-      effectiveSource,
-      height: height,
-      width: double.infinity,
-      fit: BoxFit.cover,
-      errorBuilder: (_, _, _) => Container(
-        height: height,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              AppColors.na7laPrimary.withValues(alpha: 0.16),
-              AppColors.bluePrimary.withValues(alpha: 0.16),
-            ],
-          ),
+    return Container(
+      width: 62,
+      height: 62,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppColors.bluePrimary.withValues(alpha: 0.18),
+          width: 1.2,
         ),
-        child: const Center(
-          child: Icon(Icons.newspaper_rounded, size: 34, color: Colors.grey),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.bluePrimary.withValues(alpha: 0.08),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(13),
+        child: Image.asset(
+          effectiveSource,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          errorBuilder: (_, _, _) => Container(
+            color: const Color(0xFFF1F5F9),
+            child: const Center(
+              child: Icon(Icons.newspaper_rounded,
+                  size: 26, color: AppColors.bluePrimary),
+            ),
+          ),
         ),
       ),
     );
   }
 
+  // ------------------------------------------------------------------
+  // Chip de date/heure complète (dorée) — jamais tronquée
+  // ------------------------------------------------------------------
+  Widget _buildDateChip(String date) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: _gold.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _gold.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.calendar_today_rounded, size: 11, color: _goldDark),
+          const SizedBox(width: 4),
+          Text(
+            date,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: _goldDark,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // Pill de l'auteur (nom du compte Google ou de l'email)
+  // ------------------------------------------------------------------
+  Widget _buildAuthorPill(String author, Color accent) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: accent.withValues(alpha: 0.30)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.person_rounded, size: 12, color: accent),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              author,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: accent,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // Petites bulles d'action (Modifier / Supprimer)
+  // ------------------------------------------------------------------
+  Widget _buildActionBubble({
+    required IconData icon,
+    required Color color,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: color.withValues(alpha: 0.1),
+        shape: CircleBorder(
+          side: BorderSide(color: color.withValues(alpha: 0.25)),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Icon(icon, size: 15, color: color),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // Halo dot (point avec auréole)
+  // ------------------------------------------------------------------
+  Widget _buildHaloDot(Color color) {
+    return Container(
+      width: 16,
+      height: 16,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white,
+        border: Border.all(color: color.withValues(alpha: 0.45), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.35),
+            blurRadius: 4,
+            spreadRadius: 0.5,
+          ),
+        ],
+      ),
+      child: Container(
+        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // Dialogue d'ajout / édition
+  // ------------------------------------------------------------------
   void _showNewsDialog({NewsItem? newsToEdit}) {
     final titleController = TextEditingController(text: newsToEdit?.title ?? '');
     final descController = TextEditingController(text: newsToEdit?.description ?? '');
@@ -173,16 +317,16 @@ class _NewsScreenState extends State<NewsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // En-tête moderne dégradé Na7la / Blue
+                  // En-tête sportif dégradé Na7la / Blue
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                     decoration: const BoxDecoration(
                       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                       gradient: LinearGradient(
                         colors: [
-                          AppColors.bluePrimary,
-                          AppColors.primaryHeader,
                           AppColors.na7laPrimary,
+                          AppColors.primaryHeader,
+                          AppColors.bluePrimary,
                         ],
                         begin: Alignment.centerRight,
                         end: Alignment.centerLeft,
@@ -195,6 +339,9 @@ class _NewsScreenState extends State<NewsScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.18),
                             borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.35),
+                            ),
                           ),
                           child: Icon(
                             isEditing ? Icons.edit_note_rounded : Icons.campaign_rounded,
@@ -244,27 +391,33 @@ class _NewsScreenState extends State<NewsScreen> {
                           borderRadius: BorderRadius.circular(14),
                           child: Stack(
                             children: [
-                              _buildNewsImage(_defaultNewsAsset, height: 105),
-                              Positioned(
-                                bottom: 8,
-                                right: 8,
+                              _buildNewsThumbnail(_defaultNewsAsset),
+                              Positioned.directional(
+                                textDirection: TextDirection.rtl,
+                                bottom: 0,
+                                start: 0,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.65),
-                                    borderRadius: BorderRadius.circular(8),
+                                    color: _gold.withValues(alpha: 0.92),
+                                    borderRadius: const BorderRadius.only(
+                                      bottomLeft: Radius.circular(13),
+                                      topRight: Radius.circular(13),
+                                    ),
                                   ),
                                   child: const Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(Icons.photo_rounded, color: Colors.white, size: 13),
-                                      SizedBox(width: 5),
+                                      Icon(Icons.photo_rounded,
+                                          color: Colors.white, size: 12),
+                                      SizedBox(width: 4),
                                       Text(
                                         'صورة الخبر المعتمدة',
                                         style: TextStyle(
                                           color: Colors.white,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
                                         ),
                                       ),
                                     ],
@@ -342,21 +495,22 @@ class _NewsScreenState extends State<NewsScreen> {
                         ),
                         const SizedBox(height: 20),
 
-                        // Boutons d'action
+                        // Boutons d'action (largeurs égales)
                         Row(
                           children: [
                             Expanded(
-                              child: OutlinedButton(
+                              child: OutlinedButton.icon(
                                 style: OutlinedButton.styleFrom(
                                   padding: const EdgeInsets.symmetric(vertical: 12),
-                                  foregroundColor: Colors.grey.shade700,
-                                  side: BorderSide(color: Colors.grey.shade300),
+                                  foregroundColor: Colors.red.shade600,
+                                  side: BorderSide(color: Colors.red.shade300),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                 ),
                                 onPressed: _isSaving ? null : () => Navigator.pop(dialogContext),
-                                child: const Text(
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                label: const Text(
                                   'إلغاء',
                                   style: TextStyle(fontWeight: FontWeight.bold),
                                 ),
@@ -364,7 +518,6 @@ class _NewsScreenState extends State<NewsScreen> {
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              flex: 2,
                               child: FilledButton(
                                 style: FilledButton.styleFrom(
                                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -386,6 +539,9 @@ class _NewsScreenState extends State<NewsScreen> {
                                   final description = descController.text.trim();
                                   final now = DateTime.now();
                                   final fullDateTime = NewsItem.formatDateTime(now);
+                                  final User? currentUser = _tryGetCurrentUser();
+                                  final String authorName =
+                                  _resolveAuthorName(currentUser);
 
                                   var saved = false;
                                   try {
@@ -394,11 +550,14 @@ class _NewsScreenState extends State<NewsScreen> {
                                         'title': title,
                                         'description': description,
                                         'date': fullDateTime,
+                                        'author': authorName,
+                                        'authorUid': currentUser?.uid,
                                         'imageUrl': _defaultNewsAsset,
                                         'comments': [],
                                         'createdAt': Timestamp.fromDate(now),
                                       });
                                     } else {
+                                      // L'auteur original est préservé lors de l'édition
                                       await _newsCollection.doc(newsToEdit.id).update({
                                         'title': title,
                                         'description': description,
@@ -455,8 +614,13 @@ class _NewsScreenState extends State<NewsScreen> {
     );
   }
 
-  void _confirmDelete(NewsItem news) {
-    showDialog(
+  // ------------------------------------------------------------------
+  // Confirmation de suppression — le dialogue se ferme AVANT le await,
+  // puis la suppression est faite depuis le State (plus d'assertion
+  // '_history.isNotEmpty' sur le Navigator).
+  // ------------------------------------------------------------------
+  Future<void> _confirmDelete(NewsItem news) async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => Directionality(
         textDirection: TextDirection.rtl,
@@ -466,21 +630,34 @@ class _NewsScreenState extends State<NewsScreen> {
           content: const Text('تحب تفسخ الخبر ؟'),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('بدلت رايي', style: TextStyle(color: Colors.grey)),
             ),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-              onPressed: () async {
-                await _newsCollection.doc(news.id).delete();
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-              },
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('حذف'),
             ),
           ],
         ),
       ),
     );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await _newsCollection.doc(news.id).delete();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم حذف الخبر بنجاح ✅')),
+      );
+    } catch (e) {
+      debugPrint('Erreur lors de la suppression de l\'actualité : $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر حذف الخبر، حاول مرة أخرى')),
+      );
+    }
   }
 
   void _openCommentsModal(NewsItem news) {
@@ -503,42 +680,39 @@ class _NewsScreenState extends State<NewsScreen> {
             bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
             left: 16,
             right: 16,
-            top: 20,
+            top: 12,
           ),
           child: SizedBox(
             height: MediaQuery.of(sheetContext).size.height * 0.6,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Row(
                       children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: const BoxDecoration(
-                            color: AppColors.na7laPrimary,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
+                        _buildHaloDot(AppColors.na7laPrimary),
                         const SizedBox(width: 6),
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: const BoxDecoration(
-                            color: AppColors.bluePrimary,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
+                        _buildHaloDot(AppColors.bluePrimary),
                         const SizedBox(width: 10),
                         Text(
                           'التعليقات (${news.comments.length})',
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF1E293B),
+                            color: _navy,
                           ),
                         ),
                       ],
@@ -549,13 +723,21 @@ class _NewsScreenState extends State<NewsScreen> {
                     ),
                   ],
                 ),
-                const Divider(),
+                Divider(color: Colors.grey.shade200),
                 Expanded(
                   child: news.comments.isEmpty
-                      ? const Center(
-                    child: Text(
-                      'لا توجد تعليقات بعد، كن أول المعلقين!',
-                      style: TextStyle(color: Colors.grey),
+                      ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.sports_soccer_rounded,
+                            size: 40, color: Colors.grey.shade300),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'لا توجد تعليقات بعد، كن أول المعلقين!',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ],
                     ),
                   )
                       : ListView.builder(
@@ -579,13 +761,19 @@ class _NewsScreenState extends State<NewsScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  comment.author,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                    color: accent,
-                                  ),
+                                Row(
+                                  children: [
+                                    _buildHaloDot(accent),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      comment.author,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                        color: accent,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 Text(
                                   comment.time,
@@ -612,9 +800,15 @@ class _NewsScreenState extends State<NewsScreen> {
                         controller: commentController,
                         decoration: InputDecoration(
                           hintText: 'خليلنا تعليق...',
+                          fillColor: const Color(0xFFF8FAFC),
+                          filled: true,
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                             borderSide: const BorderSide(color: AppColors.bluePrimary, width: 1.5),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: Colors.grey.shade200),
                           ),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                           isDense: true,
@@ -640,12 +834,17 @@ class _NewsScreenState extends State<NewsScreen> {
                         final updatedComments = news.comments.map((c) => c.toMap()).toList()
                           ..add(newComment.toMap());
 
-                        await _newsCollection.doc(news.id).update({
-                          'comments': updatedComments,
-                        });
+                        try {
+                          await _newsCollection.doc(news.id).update({
+                            'comments': updatedComments,
+                          });
+                        } catch (e) {
+                          debugPrint('Erreur lors de l\'ajout du commentaire : $e');
+                        }
 
                         commentController.clear();
-                        if (sheetContext.mounted) Navigator.pop(sheetContext);
+                        if (!sheetContext.mounted) return;
+                        Navigator.pop(sheetContext);
                       },
                     ),
                   ],
@@ -654,6 +853,196 @@ class _NewsScreenState extends State<NewsScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // Carte d'actualité (style sport compact)
+  // ------------------------------------------------------------------
+  Widget _buildNewsCard(NewsItem news, Color primaryAccent) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: primaryAccent.withValues(alpha: 0.18),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+          BoxShadow(
+            color: AppColors.na7laPrimary.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(-3, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Bandeau dégradé sportif (Na7la -> Blue)
+            Container(
+              height: 4,
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [AppColors.na7laPrimary, AppColors.bluePrimary],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ---- En-tête : vignette + (titre / date+heure+auteur) + actions ----
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildNewsThumbnail(news.imageUrl),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Ligne 1 : titre
+                            Text(
+                              news.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: _navy,
+                                height: 1.3,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            // Ligne 2 : date/heure + nom de l'auteur
+                            Row(
+                              children: [
+                                if (news.date.isNotEmpty) ...[
+                                  Flexible(child: _buildDateChip(news.date)),
+                                  const SizedBox(width: 6),
+                                ],
+                                if (news.author.isNotEmpty)
+                                  Flexible(child: _buildAuthorPill(news.author, primaryAccent)),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        children: [
+                          _buildActionBubble(
+                            icon: Icons.edit,
+                            color: AppColors.primaryHeader,
+                            tooltip: 'تعديل',
+                            onTap: () => _showNewsDialog(newsToEdit: news),
+                          ),
+                          const SizedBox(height: 8),
+                          _buildActionBubble(
+                            icon: Icons.delete,
+                            color: Colors.redAccent,
+                            tooltip: 'حذف',
+                            onTap: () => _confirmDelete(news),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  // ---- Description ----
+                  Text(
+                    news.description,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: Colors.grey.shade700,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Divider(height: 1, color: primaryAccent.withValues(alpha: 0.18)),
+                  const SizedBox(height: 10),
+                  // ---- Footer commentaires (pill + compteur) ----
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Material(
+                          color: primaryAccent.withValues(alpha: 0.07),
+                          borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => _openCommentsModal(news),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 9),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.comment_outlined,
+                                    size: 17,
+                                    color: primaryAccent,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Text(
+                                    'التعليقات',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 9, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: primaryAccent,
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      '${news.comments.length}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      GestureDetector(
+                        onTap: () => _openCommentsModal(news),
+                        child: Text(
+                          'إضافة تعليق...',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey.shade500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -695,14 +1084,24 @@ class _NewsScreenState extends State<NewsScreen> {
           stream: _newsStream,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.bluePrimary),
+              );
             }
 
             if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-              return const Center(
-                child: Text(
-                  'لا توجد أخبار حالياً. اضغط على زر الإضافة أدناه.',
-                  style: TextStyle(color: Colors.grey),
+              return Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.sports_soccer_rounded,
+                        size: 48, color: Colors.grey.shade300),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'لا توجد أخبار حالياً. اضغط على زر الإضافة أدناه.',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  ],
                 ),
               );
             }
@@ -716,229 +1115,10 @@ class _NewsScreenState extends State<NewsScreen> {
               itemCount: newsList.length,
               itemBuilder: (context, index) {
                 final news = newsList[index];
-                final isEvenCard = index.isEven;
                 final primaryAccent =
-                isEvenCard ? AppColors.na7laPrimary : AppColors.bluePrimary;
+                index.isEven ? AppColors.na7laPrimary : AppColors.bluePrimary;
 
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: primaryAccent.withValues(alpha: 0.25),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.bluePrimary.withValues(alpha: 0.06),
-                        blurRadius: 12,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Bandeau bicolore Na7la / Blue en haut de chaque carte
-                      Container(
-                        height: 4,
-                        width: double.infinity,
-                        decoration: const BoxDecoration(
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                          gradient: LinearGradient(
-                            colors: [
-                              AppColors.na7laPrimary,
-                              AppColors.bluePrimary,
-                            ],
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: Stack(
-                            children: [
-                              _buildNewsImage(news.imageUrl, height: _newsImageHeight),
-                              Positioned.fill(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Colors.black.withValues(alpha: 0.24),
-                                        Colors.transparent,
-                                        Colors.black.withValues(alpha: 0.16),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                top: 8,
-                                right: 8,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 9,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: primaryAccent.withValues(alpha: 0.92),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    news.date,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                top: 8,
-                                left: 8,
-                                child: Row(
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 15,
-                                      backgroundColor: Colors.white.withValues(alpha: 0.94),
-                                      child: IconButton(
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(),
-                                        icon: const Icon(
-                                          Icons.edit,
-                                          size: 14,
-                                          color: AppColors.bluePrimary,
-                                        ),
-                                        onPressed: () => _showNewsDialog(newsToEdit: news),
-                                        tooltip: 'تعديل',
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    CircleAvatar(
-                                      radius: 15,
-                                      backgroundColor: Colors.white.withValues(alpha: 0.94),
-                                      child: IconButton(
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(),
-                                        icon: const Icon(
-                                          Icons.delete,
-                                          size: 14,
-                                          color: Colors.redAccent,
-                                        ),
-                                        onPressed: () => _confirmDelete(news),
-                                        tooltip: 'حذف',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 4,
-                                  height: 20,
-                                  margin: const EdgeInsets.only(top: 2, left: 8),
-                                  decoration: BoxDecoration(
-                                    color: primaryAccent,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    news.title,
-                                    style: const TextStyle(
-                                      fontSize: 16.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF1E293B),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              news.description,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                color: Colors.grey.shade700,
-                                height: 1.5,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Divider(
-                              height: 1,
-                              color: primaryAccent.withValues(alpha: 0.18),
-                            ),
-                            const SizedBox(height: 8),
-                            InkWell(
-                              onTap: () => _openCommentsModal(news),
-                              borderRadius: BorderRadius.circular(10),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 4),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.comment_outlined,
-                                          size: 18,
-                                          color: primaryAccent,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          'التعليقات (${news.comments.length})',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13.5,
-                                            color: primaryAccent,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: primaryAccent.withValues(alpha: 0.10),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        'إضافة تعليق...',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: primaryAccent,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
+                return _buildNewsCard(news, primaryAccent);
               },
             );
           },

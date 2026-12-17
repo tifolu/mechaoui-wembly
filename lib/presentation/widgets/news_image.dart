@@ -22,10 +22,25 @@ class NewsImage extends StatelessWidget {
         if (progress == null) return child;
         final total = progress.expectedTotalBytes;
         return _placeholder(
-          child: CircularProgressIndicator(
-            strokeWidth: 2.5,
-            color: AppColors.accentGold,
-            value: total != null ? progress.cumulativeBytesLoaded / total : null,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.sports_soccer,
+                  size: 30, color: Colors.white.withValues(alpha: 0.45)),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: 90,
+                child: LinearProgressIndicator(
+                  minHeight: 4,
+                  borderRadius: BorderRadius.circular(4),
+                  backgroundColor: Colors.white.withValues(alpha: 0.2),
+                  valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                  value: total != null
+                      ? progress.cumulativeBytesLoaded / total
+                      : null,
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -41,12 +56,13 @@ class NewsImage extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppColors.navyLight, AppColors.navyDark],
+          colors: [AppColors.na7laPrimary, AppColors.bluePrimary],
         ),
       ),
       child: Center(
         child: child ??
-            Icon(Icons.sports_soccer, size: 44, color: Colors.white.withValues(alpha: 0.25)),
+            Icon(Icons.sports_soccer,
+                size: 44, color: Colors.white.withValues(alpha: 0.4)),
       ),
     );
   }
